@@ -677,7 +677,17 @@ const StorageService = {
     state.settings.lastBackup = now.toISOString();
     await this.saveState(state);
 
-    const jsonStr = JSON.stringify(state, null, 2);
+    // Strip sample data from export
+    const exportState = JSON.parse(JSON.stringify(state));
+    if (exportState.logs) {
+      Object.keys(exportState.logs).forEach(k => {
+        if (exportState.logs[k].sample) {
+          delete exportState.logs[k];
+        }
+      });
+    }
+
+    const jsonStr = JSON.stringify(exportState, null, 2);
     const dateStamp = now.toISOString().split('T')[0];
     const filename = `training-backup-${dateStamp}.json`;
     const blob = new Blob([jsonStr], { type: 'application/json' });

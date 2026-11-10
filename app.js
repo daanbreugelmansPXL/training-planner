@@ -7,6 +7,9 @@
 (function () {
   'use strict';
 
+  // Application Version
+  const APP_VERSION = 'v2.3a';
+
   // Day Name Constants
   const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -22,6 +25,9 @@
     activeTemplateId: null, // For template editor
     inSessionEditMode: false,
     sessionOverridesToday: {}, // Temporary "Just today" overrides: { [exerciseId]: {...} }
+    uiOpen: {},             // UI section open states: { [sessionId]: { warmup: bool, cooldown: bool, info: bool, drawer: {} } }
+    editingTemplateExerciseIdx: null,
+    elapsedTimerIntervalId: null,
     timer: {
       active: false,
       paused: false,
@@ -484,22 +490,32 @@
       });
     }
 
+    // Ensure UI open state tracking
+    if (!state.uiOpen[sessionId]) {
+      state.uiOpen[sessionId] = { warmup: false, cooldown: false, info: false, drawer: {} };
+    }
+
     // Header HTML
     const title = template.shortTitle || template.name || sessionId;
-    const duration = template.durationDisplay || (template.durationMin ? `${template.durationMin} min` : '');
+    const subtitle = template.subtitle || '';
+    const durationDisplay = template.durationText || template.durationDisplay || (template.durationMin ? `${template.durationMin} min` : '');
+    const durationNote = template.durationNote || '';
     const goal = template.goal || '';
     const when = template.when || '';
+    const status = log.status || (log.completed ? 'done' : 'planned');
+    const isInProgress = (status === 'in_progress');
+    const isDone = (status === 'done');
 
     container.innerHTML = `
       <div class="session-header">
-        <div class="session-headline-row">
-          <h1 class="session-title">${title}</h1>
-          <span class="session-duration">${duration}</span>
+        <div class="session-header-block">
+          <h1 class="session-main-name">${title}</h1>
+          <div class="session-subtitle-line">${subtitle ? `${subtitle} · ` : ''}${durationDisplay}</div>
         </div>
 
         <div class="session-actions-row">
           <div class="session-action-group">
-            ${goal || when ? `
+            ${goal || when || durationNote ? `
               <span id="btn-toggle-info" class="info-row-toggle">
                 <span>Info</span>
                 <span class="chevron-sm">▾</span>
@@ -508,19 +524,22 @@
           </div>
 
           <div class="session-action-group">
-            ${sessionId !== 'muay-thai-1' && sessionId !== 'muay-thai-2' ? `
+            ${isInProgress ? `<span id="session-elapsed-timer" class="elapsed-timer-badge">⏱ 00:00</span>` : ''}
+            ${sessionId !== 'muay-thai-1' && sessionId !== 'muay-thai-2' && !isDone ? `
               <button id="btn-session-move" class="btn-action-text">Move</button>
             ` : ''}
             ${template.kind === 'strength' ? `
-              <button id="btn-session-edit" class="btn-action-text ${state.inSessionEditMode ? 'active' : ''}">Edit</button>
+              <button id="btn-session-edit" class="btn-action-text ${state.inSessionEditMode ? 'active' : ''}">${state.inSessionEditMode ? '<span class="edit-dot">●</span> Editing' : 'Edit'}</button>
             ` : ''}
+            <button id="btn-session-more" class="btn-session-more" title="More options">⋯</button>
           </div>
         </div>
 
-        ${goal || when ? `
-          <div id="session-info-content" class="info-row-content">
+        ${goal || when || durationNote ? `
+          <div id="session-info-content" class="info-row-content ${state.uiOpen[sessionId]?.info ? 'open' : ''}">
             ${goal ? `<p><strong>Goal:</strong> ${goal}</p>` : ''}
             ${when ? `<p style="margin-top: 4px;"><strong>Timing:</strong> ${when}</p>` : ''}
+            ${durationNote ? `<p style="margin-top: 4px;"><strong>Duration note:</strong> ${durationNote}</p>` : ''}
           </div>
         ` : ''}
       </div>
@@ -528,12 +547,20 @@
       <div id="session-body"></div>
     `;
 
+    // Elapsed timer management
+    if (isInProgress) {
+      startElapsedTimer(log.startedAt);
+    } else {
+      stopElapsedTimer();
+    }
+
     // Wire Header Info Toggle
     const btnInfo = document.getElementById('btn-toggle-info');
     const infoContent = document.getElementById('session-info-content');
     if (btnInfo && infoContent) {
       btnInfo.addEventListener('click', () => {
         infoContent.classList.toggle('open');
+        state.uiOpen[sessionId].info = infoContent.classList.contains('open');
       });
     }
 
@@ -555,8 +582,28 @@
       });
     }
 
+    // Wire Session More Menu Button ("⋯")
+    const btnMore = document.getElementById('btn-session-more');
+    if (btnMore) {
+      btnMore.addEventListener('click', () => {
+        openSessionMenu(log, template);
+      });
+    }
+
     // Render Body according to kind
     const bodyEl = document.getElementById('session-body');
+
+    // Add "Start workout" button at top if planned and strength or cardio
+    if ((template.kind === 'strength' || template.kind === 'cardio-mobility') && status === 'planned') {
+      const startWrap = document.createElement('div');
+      startWrap.className = 'session-start-wrap';
+      startWrap.innerHTML = `<button id="btn-start-workout" class="btn-start-workout">Start workout</button>`;
+      bodyEl.appendChild(startWrap);
+      startWrap.querySelector('#btn-start-workout').addEventListener('click', () => {
+        startWorkout(log);
+      });
+    }
+
     if (template.kind === 'muay-thai') {
       renderMuayThaiSession(bodyEl, sessionId, log);
     } else if (template.kind === 'cardio-mobility') {
@@ -565,6 +612,39 @@
       renderRestSession(bodyEl, log);
     } else {
       renderStrengthSession(bodyEl, template, log, effectiveMain);
+    }
+
+    // Sticky Bottom "Mark as done" bar
+    const finishBar = document.getElementById('sticky-finish-bar');
+    const btnFinish = document.getElementById('btn-finish-workout');
+    const btnUndoFinish = document.getElementById('btn-undo-finish');
+
+    if (template.kind === 'rest') {
+      if (finishBar) finishBar.style.display = 'none';
+    } else {
+      if (finishBar) finishBar.style.display = 'flex';
+      if (btnFinish) {
+        if (isDone) {
+          btnFinish.textContent = 'Done ✓';
+          btnFinish.classList.add('is-done');
+        } else {
+          btnFinish.textContent = 'Mark as done';
+          btnFinish.classList.remove('is-done');
+        }
+        btnFinish.onclick = () => {
+          if (!isDone) {
+            handleMarkAsDone(log, template);
+          } else {
+            showCompletionSheet(log, template);
+          }
+        };
+      }
+      if (btnUndoFinish) {
+        btnUndoFinish.style.display = isDone ? 'block' : 'none';
+        btnUndoFinish.onclick = () => {
+          undoFinishSession(log);
+        };
+      }
     }
   }
 
@@ -787,10 +867,13 @@
      ========================================================================== */
 
   function renderStrengthSession(container, template, log, effectiveMain) {
+    const sessionId = template.id;
+
     // 1. Warmup collapsed row
     const warmupItems = template.warmup || [];
+    const isWarmupOpen = !!state.uiOpen[sessionId]?.warmup;
     const warmupHtml = warmupItems.length > 0 ? `
-      <div class="collapsible-row" id="row-warmup">
+      <div class="collapsible-row ${isWarmupOpen ? 'open' : ''}" id="row-warmup">
         <div class="collapsible-row-header" role="button" tabindex="0">
           <span>Warm-up · ${Math.max(5, warmupItems.length)} min</span>
           <svg class="chevron-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
@@ -826,15 +909,12 @@
       const weightVal = exLog.weightKg !== null && exLog.weightKg !== undefined ? exLog.weightKg : (lib.lastWeightKg || '');
       const sets = exLog.sets || [];
 
-      // Check if eligible for +2.5 hint:
-      // If previous session reached top of rep range on all sets
-      const canBump = checkEligibleForWeightBump(exId, item.repMax);
-
       // Alternatives
       const alts = (lib.alternatives || []).map(altId => state.data.library[altId]).filter(Boolean);
 
       // Pinned note
       const pinnedNote = lib.pinnedNote || '';
+      const isDrawerOpen = !!state.uiOpen[sessionId]?.drawer?.[exId];
 
       return `
         <div class="exercise-block" data-exercise-id="${exId}">
@@ -842,9 +922,9 @@
           <div class="exercise-header-line">
             <div class="exercise-title-group">
               <span class="exercise-name">${item.name || lib.name || exId}</span>
-              <button class="btn-info-pop" data-drawer-toggle="${exId}" title="Coaching cue & alternatives">i</button>
+              <button class="btn-info-pop ${isDrawerOpen ? 'active' : ''}" data-drawer-toggle="${exId}" title="Coaching cue & alternatives">i</button>
             </div>
-            <span class="exercise-target">${item.sets || 3} × ${item.repRange || '8–12'} · ${formatRestTime(item.restSec || 90)}</span>
+            <span class="exercise-target">${item.sets || 3} × ${item.targetLabel || item.repRange || '8–12'} · ${formatRestTime(item.restSec || 90)}</span>
           </div>
 
           <!-- Pinned Note (if exists) -->
@@ -856,7 +936,7 @@
           ` : ''}
 
           <!-- Drawer (Tip + Alternatives) -->
-          <div class="exercise-drawer" id="drawer-${exId}">
+          <div class="exercise-drawer ${isDrawerOpen ? 'open' : ''}" id="drawer-${exId}">
             ${lib.tip ? `<p class="exercise-tip-text">"${lib.tip}"</p>` : ''}
             ${alts.length > 0 ? `
               <div class="alternatives-row">
@@ -868,17 +948,12 @@
             ` : ''}
           </div>
 
-          <!-- Weight Bar (One input fills all sets) -->
+          <!-- Weight Bar (Plain numeric input, fills all sets) -->
           <div class="exercise-weight-bar">
             <div class="weight-input-wrap">
-              <input type="text" class="input-main-weight" inputmode="decimal" placeholder="0" value="${weightVal}" data-exercise-id="${exId}">
+              <input type="text" class="input-main-weight" inputmode="decimal" placeholder="${lib.lastWeightKg || '0'}" value="${weightVal}" data-exercise-id="${exId}">
               <span class="weight-unit-label">kg</span>
             </div>
-            <button class="btn-stepper" data-step="-2.5" data-exercise-id="${exId}">-2.5</button>
-            <button class="btn-stepper" data-step="+2.5" data-exercise-id="${exId}">+2.5</button>
-            ${canBump ? `
-              <button class="btn-hint-bump" data-hint-bump="+2.5" data-exercise-id="${exId}">+2.5 kg hint</button>
-            ` : ''}
           </div>
 
           <!-- Sets Table -->
@@ -940,8 +1015,9 @@
 
     // 3. Cooldown collapsed row
     const cooldownItems = template.cooldown || [];
+    const isCooldownOpen = !!state.uiOpen[sessionId]?.cooldown;
     const cooldownHtml = cooldownItems.length > 0 ? `
-      <div class="collapsible-row" id="row-cooldown" style="margin-top: var(--space-3);">
+      <div class="collapsible-row ${isCooldownOpen ? 'open' : ''}" id="row-cooldown" style="margin-top: var(--space-3);">
         <div class="collapsible-row-header" role="button" tabindex="0">
           <span>Cooldown · ${Math.max(3, cooldownItems.length)} min</span>
           <svg class="chevron-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
@@ -987,11 +1063,13 @@
       </div>
     `;
 
-    // Wire Warm-up toggle & checks
+    // Wire Warm-up toggle & in-place checks (No folding back!)
     const warmupRow = document.getElementById('row-warmup');
     if (warmupRow) {
       warmupRow.querySelector('.collapsible-row-header').addEventListener('click', () => {
         warmupRow.classList.toggle('open');
+        state.uiOpen[sessionId] = state.uiOpen[sessionId] || {};
+        state.uiOpen[sessionId].warmup = warmupRow.classList.contains('open');
       });
       warmupRow.querySelectorAll('[data-warmup-idx]').forEach(it => {
         it.addEventListener('click', () => {
@@ -999,17 +1077,25 @@
           const idx = parseInt(it.dataset.warmupIdx, 10);
           if (!log.warmupDone) log.warmupDone = [];
           log.warmupDone[idx] = !log.warmupDone[idx];
+          const isDone = log.warmupDone[idx];
+          it.classList.toggle('done', isDone);
+          const square = it.querySelector('.check-square');
+          if (square) {
+            square.innerHTML = isDone ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : '';
+          }
           saveState();
-          renderSessionView();
+          renderDayStrip();
         });
       });
     }
 
-    // Wire Cooldown toggle & checks
+    // Wire Cooldown toggle & in-place checks (No folding back!)
     const cooldownRow = document.getElementById('row-cooldown');
     if (cooldownRow) {
       cooldownRow.querySelector('.collapsible-row-header').addEventListener('click', () => {
         cooldownRow.classList.toggle('open');
+        state.uiOpen[sessionId] = state.uiOpen[sessionId] || {};
+        state.uiOpen[sessionId].cooldown = cooldownRow.classList.contains('open');
       });
       cooldownRow.querySelectorAll('[data-cooldown-idx]').forEach(it => {
         it.addEventListener('click', () => {
@@ -1017,8 +1103,14 @@
           const idx = parseInt(it.dataset.cooldownIdx, 10);
           if (!log.cooldownDone) log.cooldownDone = [];
           log.cooldownDone[idx] = !log.cooldownDone[idx];
+          const isDone = log.cooldownDone[idx];
+          it.classList.toggle('done', isDone);
+          const square = it.querySelector('.check-square');
+          if (square) {
+            square.innerHTML = isDone ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : '';
+          }
           saveState();
-          renderSessionView();
+          renderDayStrip();
         });
       });
     }
@@ -1036,6 +1128,9 @@
         btnDrawer.addEventListener('click', () => {
           drawer.classList.toggle('open');
           btnDrawer.classList.toggle('active');
+          state.uiOpen[sessionId] = state.uiOpen[sessionId] || {};
+          state.uiOpen[sessionId].drawer = state.uiOpen[sessionId].drawer || {};
+          state.uiOpen[sessionId].drawer[exId] = drawer.classList.contains('open');
         });
       }
 
@@ -1067,7 +1162,7 @@
         });
       }
 
-      // Main weight input (fills all sets automatically)
+      // Main weight input (fills all sets automatically, updates in-place)
       const weightInput = block.querySelector('.input-main-weight');
       if (weightInput) {
         weightInput.addEventListener('change', () => {
@@ -1081,42 +1176,11 @@
           exLog.sets.forEach(s => {
             s.kg = kg;
           });
+          block.querySelectorAll('.set-weight-tap').forEach(span => {
+            span.textContent = `${kg !== null && kg !== undefined ? kg : '—'} kg`;
+            span.classList.remove('overridden');
+          });
           saveState();
-          renderSessionView();
-        });
-      }
-
-      // Steppers (-2.5, +2.5)
-      block.querySelectorAll('.btn-stepper').forEach(stepBtn => {
-        stepBtn.addEventListener('click', () => {
-          unlockAudioContext();
-          const delta = parseFloat(stepBtn.dataset.step);
-          const current = parseFloat(exLog.weightKg) || 0;
-          const next = Math.max(0, current + delta);
-          exLog.weightKg = next;
-          if (state.data.library[exId]) {
-            state.data.library[exId].lastWeightKg = next;
-          }
-          exLog.sets.forEach(s => { s.kg = next; });
-          saveState();
-          renderSessionView();
-        });
-      });
-
-      // Hint Bump button (+2.5 kg)
-      const bumpBtn = block.querySelector('[data-hint-bump]');
-      if (bumpBtn) {
-        bumpBtn.addEventListener('click', () => {
-          unlockAudioContext();
-          const current = parseFloat(exLog.weightKg) || 0;
-          const next = current + 2.5;
-          exLog.weightKg = next;
-          if (state.data.library[exId]) {
-            state.data.library[exId].lastWeightKg = next;
-          }
-          exLog.sets.forEach(s => { s.kg = next; });
-          saveState();
-          renderSessionView();
         });
       }
 
@@ -1130,8 +1194,9 @@
             const parsed = parseFloat(entered.replace(',', '.'));
             if (!isNaN(parsed)) {
               exLog.sets[sIdx].kg = parsed;
+              overrideSpan.textContent = `${parsed} kg`;
+              overrideSpan.classList.add('overridden');
               saveState();
-              renderSessionView();
             }
           }
         });
@@ -1149,7 +1214,7 @@
         });
       });
 
-      // Set Done checkmark (starts Rest Timer!)
+      // Set Done checkmark (In-place update, auto-starts workout, starts Rest Timer!)
       block.querySelectorAll('.btn-set-check').forEach(checkBtn => {
         checkBtn.addEventListener('click', () => {
           unlockAudioContext();
@@ -1158,25 +1223,141 @@
           const s = exLog.sets[sIdx];
           if (!s) return;
 
+          // Auto-start workout if planned
+          if (log.status === 'planned') {
+            log.status = 'in_progress';
+            log.startedAt = new Date().toISOString();
+            startElapsedTimer(log.startedAt);
+            const timerBadge = document.getElementById('session-elapsed-timer');
+            if (!timerBadge) {
+              const actGroup = document.querySelector('.session-actions-row .session-action-group:last-child');
+              if (actGroup) {
+                const b = document.createElement('span');
+                b.id = 'session-elapsed-timer';
+                b.className = 'elapsed-timer-badge';
+                b.textContent = '⏱ 00:00';
+                actGroup.insertBefore(b, actGroup.firstChild);
+              }
+            }
+            const startWrap = document.querySelector('.session-start-wrap');
+            if (startWrap) startWrap.remove();
+          }
+
           const wasDone = s.done;
           s.done = !wasDone;
 
-          // If weight/reps empty, fill default
+          // If weight/reps empty, fill defaults
           if (s.kg === null || s.kg === undefined) s.kg = exLog.weightKg;
-          if (s.reps === null || s.reps === undefined) s.reps = 8;
+          if (s.reps === null || s.reps === undefined) s.reps = item.repMax || 10;
+
+          // In-place UI update
+          checkBtn.classList.toggle('done', s.done);
+          const box = checkBtn.querySelector('.set-check-box');
+          if (box) {
+            box.innerHTML = s.done ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : '';
+          }
 
           // If marked done, launch rest timer
           if (!wasDone) {
             startRestTimer(restSec);
           }
 
-          // Check if whole session is completed
-          checkAutoSessionComplete(log);
           saveState();
           renderDayStrip();
-          renderSessionView();
         });
       });
+
+      // Add Set / Remove Set
+      const addSetBtn = block.querySelector('[data-add-set]');
+      if (addSetBtn) {
+        addSetBtn.addEventListener('click', () => {
+          unlockAudioContext();
+          const lastSet = exLog.sets[exLog.sets.length - 1];
+          exLog.sets.push({
+            kg: exLog.weightKg,
+            reps: lastSet?.reps || 8,
+            done: false
+          });
+          saveState();
+          renderSessionView();
+        });
+      }
+
+      const removeSetBtn = block.querySelector('[data-remove-set]');
+      if (removeSetBtn) {
+        removeSetBtn.addEventListener('click', () => {
+          unlockAudioContext();
+          if (exLog.sets.length > 1) {
+            exLog.sets.pop();
+            saveState();
+            renderSessionView();
+          }
+        });
+      }
+
+      // Exercise Note
+      const noteInput = block.querySelector('.input-exercise-note');
+      if (noteInput) {
+        noteInput.addEventListener('change', () => {
+          exLog.note = noteInput.value;
+          saveState();
+        });
+      }
+
+      // Pin Note checkbox
+      const pinCheckbox = block.querySelector('[data-pin-note]');
+      if (pinCheckbox) {
+        pinCheckbox.addEventListener('change', () => {
+          if (state.data.library[exId]) {
+            state.data.library[exId].pinnedNote = pinCheckbox.checked ? (noteInput?.value || '') : '';
+            saveState();
+          }
+        });
+      }
+
+      // In-session replace typeahead
+      const replaceInput = block.querySelector(`[data-typeahead-replace="${exId}"]`);
+      const replaceResults = block.querySelector(`#typeahead-results-${exId}`);
+      if (replaceInput && replaceResults) {
+        replaceInput.addEventListener('input', () => {
+          const q = replaceInput.value.toLowerCase().trim();
+          if (q.length < 1) {
+            replaceResults.style.display = 'none';
+            return;
+          }
+
+          const matches = Object.values(state.data.library).filter(l =>
+            l.name.toLowerCase().includes(q) && l.id !== exId
+          ).slice(0, 5);
+
+          if (matches.length === 0) {
+            replaceResults.style.display = 'none';
+            return;
+          }
+
+          replaceResults.innerHTML = matches.map(m => `
+            <div class="typeahead-item" data-select-replace="${m.id}">${m.name}</div>
+          `).join('');
+          replaceResults.style.display = 'block';
+
+          replaceResults.querySelectorAll('[data-select-replace]').forEach(itemEl => {
+            itemEl.addEventListener('click', () => {
+              const justToday = block.querySelector(`[data-just-today="${exId}"]`)?.checked ?? true;
+              executeExerciseReplacement(template, exId, itemEl.dataset.selectReplace, justToday);
+            });
+          });
+        });
+      }
+
+      // Remove exercise button
+      const removeBtn = block.querySelector(`[data-remove-exercise="${exId}"]`);
+      if (removeBtn) {
+        removeBtn.addEventListener('click', () => {
+          const justToday = block.querySelector(`[data-just-today="${exId}"]`)?.checked ?? true;
+          executeExerciseRemoval(template, exId, justToday);
+        });
+      }
+    });
 
       // Add Set / Remove Set
       const addSetBtn = block.querySelector('[data-add-set]');

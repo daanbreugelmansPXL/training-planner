@@ -827,7 +827,7 @@ textarea {
 }
 
 .input-main-weight {
-  width: 68px;
+  width: 84px;
   height: 100%;
   font-size: 16px;
   font-weight: 700;
@@ -841,38 +841,6 @@ textarea {
   font-size: 13px;
   font-weight: 600;
   color: var(--text-muted);
-}
-
-.btn-stepper {
-  height: 38px;
-  padding: 0 10px;
-  border: 1px solid var(--line-hairline);
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-muted);
-  background-color: var(--bg-surface);
-}
-
-.btn-stepper:hover {
-  color: var(--text);
-  border-color: var(--line-strong);
-}
-
-.btn-hint-bump {
-  height: 38px;
-  padding: 0 10px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--accent);
-  background-color: var(--accent-muted);
-}
-
-.btn-hint-bump:hover {
-  background-color: var(--accent);
-  color: var(--accent-text);
 }
 
 /* Set Table */
@@ -1266,12 +1234,15 @@ textarea {
 }
 
 .editor-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--line-subtle);
   min-height: 44px;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .editor-row:last-child {
@@ -1574,9 +1545,10 @@ textarea {
    Template Main Exercise Editor (Mobile 2-Line Row & Desktop)
    ========================================================================== */
 .template-exercise-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--line-subtle);
   min-height: 52px;
@@ -1587,6 +1559,8 @@ textarea {
   transition: transform 0.15s ease, background-color 0.15s ease;
   user-select: none;
   -webkit-user-select: none;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .template-exercise-row:active {
@@ -2002,8 +1976,9 @@ textarea {
   opacity: 0.85;
 }
 
-.btn-start-workout-wrap {
-  margin: 16px 0;
+.btn-start-workout-wrap,
+.session-start-wrap {
+  margin: 12px 0 16px;
 }
 
 /* Session Calm Overview Mode (Before Starting) */
@@ -2086,10 +2061,13 @@ textarea {
   -webkit-backdrop-filter: blur(16px);
   border-top: 1px solid var(--line-hairline);
   z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .btn-finish-workout {
-  width: 100%;
+  flex: 1;
   height: 44px;
   background: var(--accent);
   color: #fff;
@@ -2101,6 +2079,49 @@ textarea {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+.btn-finish-workout.is-done {
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  border: 1px solid var(--line-hairline);
+}
+
+.btn-undo-finish {
+  padding: 0 16px;
+  height: 44px;
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-undo-finish:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.btn-start-workout {
+  width: 100%;
+  height: 46px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.btn-start-workout:active {
+  opacity: 0.85;
 }
 
 .btn-finish-workout:active {

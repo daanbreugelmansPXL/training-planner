@@ -1,5 +1,5 @@
 // bump CACHE_VERSION on every release
-const CACHE_VERSION = 'training-planner-v2.1';
+const CACHE_VERSION = 'training-planner-v2.3a';
 const CACHE_NAME = CACHE_VERSION;
 
 const APP_SHELL_ASSETS = [
