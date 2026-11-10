@@ -648,6 +648,121 @@
     }
   }
 
+  function startElapsedTimer(startedAt) {
+    stopElapsedTimer();
+    const update = () => {
+      const badge = document.getElementById('session-elapsed-timer');
+      if (!badge) return;
+      if (!startedAt) {
+        badge.textContent = '⏱ 00:00';
+        return;
+      }
+      const diffSec = Math.max(0, Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000));
+      const m = Math.floor(diffSec / 60);
+      const s = diffSec % 60;
+      badge.textContent = `⏱ ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    };
+    update();
+    state.elapsedTimerIntervalId = setInterval(update, 1000);
+  }
+
+  function stopElapsedTimer() {
+    if (state.elapsedTimerIntervalId) {
+      clearInterval(state.elapsedTimerIntervalId);
+      state.elapsedTimerIntervalId = null;
+    }
+  }
+
+  function startWorkout(log) {
+    unlockAudioContext();
+    log.status = 'in_progress';
+    log.startedAt = new Date().toISOString();
+    saveState();
+    renderSessionView();
+    renderDayStrip();
+  }
+
+  function handleMarkAsDone(log, template) {
+    unlockAudioContext();
+    if (template && template.kind === 'strength' && log.exercises) {
+      let unchecked = 0;
+      log.exercises.forEach(ex => {
+        (ex.sets || []).forEach(s => {
+          if (!s.done) unchecked++;
+        });
+      });
+      if (unchecked > 0) {
+        const confirmed = confirm(`${unchecked} set${unchecked > 1 ? 's' : ''} not done. Mark as done anyway?`);
+        if (!confirmed) return;
+      }
+    }
+    log.status = 'done';
+    log.completed = true;
+    log.completedAt = new Date().toISOString();
+    stopElapsedTimer();
+    saveState();
+    renderSessionView();
+    renderDayStrip();
+    showCompletionSheet(log, template);
+  }
+
+  function undoFinishSession(log) {
+    unlockAudioContext();
+    log.status = 'planned';
+    log.completed = false;
+    delete log.completedAt;
+    saveState();
+    renderSessionView();
+    renderDayStrip();
+  }
+
+  function showCompletionSheet(log, template) {
+    const sheet = document.getElementById('sheet-completion');
+    if (!sheet) return;
+    const nameEl = document.getElementById('completion-session-name');
+    if (nameEl && template) {
+      nameEl.textContent = template.shortTitle || template.name || 'Workout';
+    }
+    sheet.classList.add('open');
+    const closeBtn = sheet.querySelector('.btn-sheet-close, [data-close-sheet], #btn-close-completion');
+    if (closeBtn) {
+      closeBtn.onclick = () => sheet.classList.remove('open');
+    }
+    sheet.onclick = (e) => {
+      if (e.target === sheet) sheet.classList.remove('open');
+    };
+  }
+
+  function openSessionMenu(log, template) {
+    const sheet = document.getElementById('sheet-session-menu');
+    if (!sheet) return;
+    sheet.classList.add('open');
+    const btnSkip = sheet.querySelector('#btn-menu-skip');
+    const btnReopen = sheet.querySelector('#btn-menu-reopen');
+    if (btnSkip) {
+      btnSkip.onclick = () => {
+        sheet.classList.remove('open');
+        log.status = 'skipped';
+        saveState();
+        renderSessionView();
+        renderDayStrip();
+      };
+    }
+    if (btnReopen) {
+      btnReopen.onclick = () => {
+        sheet.classList.remove('open');
+        log.status = 'planned';
+        log.completed = false;
+        saveState();
+        renderSessionView();
+        renderDayStrip();
+      };
+    }
+    sheet.onclick = (e) => {
+      if (e.target === sheet) sheet.classList.remove('open');
+    };
+  }
+
   /* ==========================================================================
      Muay Thai Session View
      ========================================================================== */
@@ -1266,98 +1381,6 @@
           renderDayStrip();
         });
       });
-
-      // Add Set / Remove Set
-      const addSetBtn = block.querySelector('[data-add-set]');
-      if (addSetBtn) {
-        addSetBtn.addEventListener('click', () => {
-          unlockAudioContext();
-          const lastSet = exLog.sets[exLog.sets.length - 1];
-          exLog.sets.push({
-            kg: exLog.weightKg,
-            reps: lastSet?.reps || 8,
-            done: false
-          });
-          saveState();
-          renderSessionView();
-        });
-      }
-
-      const removeSetBtn = block.querySelector('[data-remove-set]');
-      if (removeSetBtn) {
-        removeSetBtn.addEventListener('click', () => {
-          unlockAudioContext();
-          if (exLog.sets.length > 1) {
-            exLog.sets.pop();
-            saveState();
-            renderSessionView();
-          }
-        });
-      }
-
-      // Exercise Note
-      const noteInput = block.querySelector('.input-exercise-note');
-      if (noteInput) {
-        noteInput.addEventListener('change', () => {
-          exLog.note = noteInput.value;
-          saveState();
-        });
-      }
-
-      // Pin Note checkbox
-      const pinCheckbox = block.querySelector('[data-pin-note]');
-      if (pinCheckbox) {
-        pinCheckbox.addEventListener('change', () => {
-          if (state.data.library[exId]) {
-            state.data.library[exId].pinnedNote = pinCheckbox.checked ? (noteInput?.value || '') : '';
-            saveState();
-          }
-        });
-      }
-
-      // In-session replace typeahead
-      const replaceInput = block.querySelector(`[data-typeahead-replace="${exId}"]`);
-      const replaceResults = block.querySelector(`#typeahead-results-${exId}`);
-      if (replaceInput && replaceResults) {
-        replaceInput.addEventListener('input', () => {
-          const q = replaceInput.value.toLowerCase().trim();
-          if (q.length < 1) {
-            replaceResults.style.display = 'none';
-            return;
-          }
-
-          const matches = Object.values(state.data.library).filter(l =>
-            l.name.toLowerCase().includes(q) && l.id !== exId
-          ).slice(0, 5);
-
-          if (matches.length === 0) {
-            replaceResults.style.display = 'none';
-            return;
-          }
-
-          replaceResults.innerHTML = matches.map(m => `
-            <div class="typeahead-item" data-select-replace="${m.id}">${m.name}</div>
-          `).join('');
-          replaceResults.style.display = 'block';
-
-          replaceResults.querySelectorAll('[data-select-replace]').forEach(itemEl => {
-            itemEl.addEventListener('click', () => {
-              const justToday = block.querySelector(`[data-just-today="${exId}"]`)?.checked ?? true;
-              executeExerciseReplacement(template, exId, itemEl.dataset.selectReplace, justToday);
-            });
-          });
-        });
-      }
-
-      // Remove exercise button
-      const removeBtn = block.querySelector(`[data-remove-exercise="${exId}"]`);
-      if (removeBtn) {
-        removeBtn.addEventListener('click', () => {
-          const justToday = block.querySelector(`[data-just-today="${exId}"]`)?.checked ?? true;
-          executeExerciseRemoval(template, exId, justToday);
-        });
-      }
-    });
 
       // Add Set / Remove Set
       const addSetBtn = block.querySelector('[data-add-set]');
