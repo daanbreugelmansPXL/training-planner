@@ -2158,6 +2158,13 @@
     return 'Not scheduled';
   }
 
+  function updateActiveProgramLabel() {
+    const lbl = document.getElementById('label-active-program-name');
+    if (!lbl) return;
+    const activeProg = StorageService.getActiveProgram(state.data);
+    lbl.textContent = activeProg?.name || 'Default program';
+  }
+
   function setTemplatesViewMode(mode) {
     state.templatesViewMode = (mode === 'week') ? 'week' : 'sessions';
     const topBar = document.getElementById('templates-top-bar');
@@ -2169,6 +2176,7 @@
 
     if (topBar) topBar.style.display = 'flex';
     if (editorView) editorView.classList.remove('open');
+    updateActiveProgramLabel();
 
     if (btnSessions && btnWeek) {
       btnSessions.classList.toggle('active', state.templatesViewMode === 'sessions');
@@ -2192,6 +2200,7 @@
     const container = document.getElementById('templates-list-container');
     if (!container) return;
 
+    updateActiveProgramLabel();
     const topBar = document.getElementById('templates-top-bar');
     if (topBar) topBar.style.display = 'flex';
     const weekView = document.getElementById('templates-week-view');
@@ -3082,6 +3091,431 @@
     }
   }
 
+  /* ==========================================================================
+     Saved Programs Management (Switch, Reset, Rename, Delete, Import, Export)
+     ========================================================================== */
+
+  const BUILTIN_EXAMPLE_PROGRAM = {
+    format: 'training-planner-program',
+    version: 1,
+    name: 'Muay Thai + Strength v1',
+    defaultVariant: '2-day',
+    sessions: [
+      {
+        id: 'muay-thai-1',
+        type: 'muay_thai',
+        title: 'Muay Thai 1',
+        subtitle: 'Club training',
+        durationText: '90 min',
+        infoNote: 'High intensity. Keep it lower in the first week back.',
+        muayThai: { startTime: '20:00', durationMin: 90 }
+      },
+      {
+        id: 'muay-thai-2',
+        type: 'muay_thai',
+        title: 'Muay Thai 2',
+        subtitle: 'Club training',
+        durationText: '90 min',
+        infoNote: 'High intensity. Keep it lower in the first week back.',
+        muayThai: { startTime: '20:00', durationMin: 90 }
+      },
+      {
+        id: 'strength-a',
+        type: 'strength',
+        title: 'Strength A',
+        subtitle: 'Squat pattern, horizontal push/pull',
+        durationText: '55–60 min',
+        infoNote: 'Emphasis: squat pattern, horizontal push/pull and general strength. Return after illness: weeks 1–2 do 2 sets per exercise at 3–4 reps in reserve, week 3 full sets at 3, week 4 at 2–3, week 5+ at 1–3. Increase weight only when all sets reach the top of the rep range with good form. Optional: alternate lateral raises and Pallof presses to save time.',
+        warmup: [
+          { name: 'Easy bike or brisk walk', durationSec: 240 },
+          { name: 'Bodyweight squats', reps: 10 },
+          { name: 'Hip hinges', reps: 8 },
+          { name: 'Arm circles (each direction)', reps: 10 },
+          { name: 'Band pull-aparts (or light cable face pulls)', reps: 10 },
+          { name: '2–3 build-up sets of the first exercise' }
+        ],
+        main: [
+          { exercise: 'Goblet squat', sets: 3, repMin: 8, repMax: 10, restSec: 120, tip: 'Squat as deep as you can control without pain.', alternatives: ['Dumbbell front squat'] },
+          { exercise: 'Dumbbell bench press', sets: 3, repMin: 6, repMax: 10, restSec: 150, tip: 'Control the lowering and use the full range.', alternatives: ['Dumbbell floor press', 'Push-ups'] },
+          { exercise: 'Seated cable row', sets: 3, repMin: 8, repMax: 12, restSec: 120, tip: 'Pull elbows back without leaning.', alternatives: ['One-arm dumbbell row'] },
+          { exercise: 'Dumbbell Romanian deadlift', sets: 2, repMin: 8, repMax: 10, restSec: 120, tip: 'Push hips back, keep the weights close to your legs.', alternatives: ['Barbell Romanian deadlift'] },
+          { exercise: 'Cable lateral raise', sets: 2, repMin: 12, repMax: 15, restSec: 75, tip: 'Light weight, slow and controlled.', alternatives: ['Dumbbell lateral raise'] },
+          { exercise: 'Pallof press', sets: 2, repMin: 10, repMax: 12, restSec: 60, perSide: true, tip: 'Resist rotation and keep your torso still.', alternatives: ['Suitcase carry', 'Side plank'] }
+        ]
+      },
+      {
+        id: 'strength-b',
+        type: 'strength',
+        title: 'Strength B',
+        subtitle: 'Single-leg strength, vertical push/pull',
+        durationText: '55–60 min',
+        infoNote: 'Emphasis: single-leg strength, vertical pull/push and extra muscle development. Return after illness: weeks 1–2 do 2 sets per exercise at 3–4 reps in reserve, week 3 full sets at 3, week 4 at 2–3, week 5+ at 1–3. Increase weight only when all sets reach the top of the rep range with good form. Optional: superset triceps pushdowns with hammer curls.',
+        warmup: [
+          { name: 'Easy bike or brisk walk', durationSec: 240 },
+          { name: 'Bodyweight squats', reps: 10 },
+          { name: 'Hip hinges', reps: 8 },
+          { name: 'Arm circles (each direction)', reps: 10 },
+          { name: 'Band pull-aparts (or light cable face pulls)', reps: 10 },
+          { name: '2–3 build-up sets of the first exercise' }
+        ],
+        main: [
+          { exercise: 'Dumbbell reverse lunge', sets: 3, repMin: 8, repMax: 8, restSec: 120, perSide: true, tip: 'Step back with control and stay tall.', alternatives: ['Split squat', 'Step-up'] },
+          { exercise: 'Lat pulldown', sets: 3, repMin: 8, repMax: 12, restSec: 120, tip: 'Pull to the upper chest, never behind the neck.', alternatives: ['Straight-arm pulldown'] },
+          { exercise: 'Seated dumbbell shoulder press', sets: 3, repMin: 6, repMax: 10, restSec: 120, tip: 'Keep the torso stable, do not lean back.', alternatives: ['Arnold press'] },
+          { exercise: 'Lying leg curl', sets: 3, repMin: 10, repMax: 15, restSec: 90, tip: 'Slow lowering, no swinging.' },
+          { exercise: 'Machine chest press', sets: 2, repMin: 8, repMax: 12, restSec: 120, tip: 'Lighter second chest stimulus.', alternatives: ['Push-ups'] },
+          { exercise: 'Cable triceps pushdown', sets: 2, repMin: 10, repMax: 15, restSec: 60, tip: 'Elbows pinned to your sides.' },
+          { exercise: 'Hammer curl', sets: 2, repMin: 10, repMax: 12, restSec: 60, tip: 'No swinging, control the lowering.' }
+        ]
+      },
+      {
+        id: 'strength-c',
+        type: 'strength',
+        title: 'Strength C',
+        subtitle: 'General development, muscle building',
+        durationText: '55–60 min',
+        infoNote: '3-day plan only. Emphasis: posterior chain, chest, back, quads and rear delts. Use the barbell deadlift only when your technique is solid; start light.',
+        warmup: [
+          { name: 'Easy bike or brisk walk', durationSec: 240 },
+          { name: 'Bodyweight squats', reps: 10 },
+          { name: 'Hip hinges', reps: 8 },
+          { name: 'Arm circles (each direction)', reps: 10 },
+          { name: 'Band pull-aparts (or light cable face pulls)', reps: 10 },
+          { name: '2–3 build-up sets of the first exercise' }
+        ],
+        main: [
+          { exercise: 'Barbell deadlift', sets: 3, repMin: 5, repMax: 6, restSec: 180, tip: 'From the floor. Start light and keep technique strict.', alternatives: ['Dumbbell Romanian deadlift'] },
+          { exercise: 'Machine chest press', sets: 3, repMin: 8, repMax: 12, restSec: 120, alternatives: ['Push-ups'] },
+          { exercise: 'Single-arm cable row', sets: 3, repMin: 10, repMax: 12, restSec: 90, perSide: true, alternatives: ['One-arm dumbbell row'] },
+          { exercise: 'Leg extension', sets: 2, repMin: 12, repMax: 15, restSec: 75 },
+          { exercise: 'Cable reverse fly', sets: 2, repMin: 12, repMax: 15, restSec: 75, alternatives: ['Dumbbell reverse fly'] },
+          { exercise: 'Cable biceps curl', sets: 2, repMin: 10, repMax: 15, restSec: 60 },
+          { exercise: 'Dead bug', sets: 2, repMin: 10, repMax: 10, restSec: 60, perSide: true, tip: 'Low back stays on the floor.' }
+        ]
+      },
+      {
+        id: 'easy-run',
+        type: 'cardio',
+        title: 'Easy run',
+        subtitle: 'Conversational pace',
+        durationText: '30–40 min',
+        infoNote: 'Easy pace: you can speak full sentences. Build distance and intensity gradually and skip heavy calf work while the calf is sensitive.',
+        cardio: { variant: 'run', durationMin: 35, distanceKm: 5 }
+      },
+      {
+        id: 'mobility-rest',
+        type: 'mobility',
+        title: 'Rest / mobility',
+        subtitle: '10–15 min',
+        durationText: '10–15 min',
+        infoNote: 'Support movement quality. This is not an extra workout.',
+        main: [
+          { name: 'Ankle mobility', durationSec: 60, perSide: true },
+          { name: 'Hip mobility', durationSec: 120 },
+          { name: 'Thoracic rotations', durationSec: 120 },
+          { name: 'Shoulder mobility', durationSec: 120 },
+          { name: 'Dynamic hamstring mobility', durationSec: 120 }
+        ]
+      },
+      {
+        id: 'mobility-light',
+        type: 'mobility',
+        title: 'Light mobility',
+        subtitle: '10–15 min',
+        durationText: '10–15 min',
+        infoNote: 'Recover for the new week.',
+        main: [
+          { name: 'Ankle mobility', durationSec: 60, perSide: true },
+          { name: 'Hip mobility', durationSec: 120 },
+          { name: 'Thoracic rotations', durationSec: 120 },
+          { name: 'Shoulder mobility', durationSec: 120 },
+          { name: 'Dynamic hamstring mobility', durationSec: 120 }
+        ]
+      }
+    ],
+    schedules: {
+      '2-day': ['muay-thai-1', 'strength-a', 'muay-thai-2', 'easy-run', 'mobility-rest', 'strength-b', 'mobility-light'],
+      '3-day': ['muay-thai-1', 'strength-a', 'muay-thai-2', 'strength-b', 'rest', 'strength-c', 'easy-run']
+    }
+  };
+
+  function openProgramsSheet() {
+    const sheet = document.getElementById('sheet-programs');
+    const btnClose = document.getElementById('btn-close-programs');
+    if (!sheet) return;
+
+    renderProgramsSheetList();
+
+    const close = () => {
+      sheet.classList.remove('open');
+      document.body.style.overflow = '';
+    };
+    if (btnClose) btnClose.onclick = close;
+    sheet.onclick = (e) => { if (e.target === sheet) close(); };
+
+    document.getElementById('btn-prog-open-import').onclick = () => {
+      close();
+      openImportProgramSheet();
+    };
+    document.getElementById('btn-prog-export').onclick = () => {
+      exportActiveProgram();
+    };
+    document.getElementById('btn-prog-download-example').onclick = () => {
+      downloadExampleProgramFile();
+    };
+    document.getElementById('btn-prog-copy-instructions').onclick = () => {
+      copyProgramFormatInstructions();
+    };
+
+    sheet.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function renderProgramsSheetList() {
+    const listEl = document.getElementById('programs-list-container');
+    if (!listEl) return;
+
+    const programs = state.data.programs || [];
+    const activeId = state.data.activeProgramId;
+
+    listEl.innerHTML = programs.map(p => {
+      const isActive = (p.id === activeId);
+      const sessCount = Object.keys(p.current?.sessions || {}).filter(k => k !== 'rest').length;
+      return `
+        <div class="program-item-card ${isActive ? 'active' : ''}" data-program-card="${p.id}">
+          <div class="program-item-top">
+            <div>
+              <div class="program-item-name">${p.name}</div>
+              <div style="font-size: 11px; color: var(--text-muted);">${sessCount} sessions · default ${p.defaultVariant || '3-day'}</div>
+            </div>
+            ${isActive ? '<span class="program-active-badge">Active</span>' : ''}
+          </div>
+          <div class="program-item-actions">
+            ${!isActive ? `<button class="btn-action-text" data-prog-switch="${p.id}" style="color: var(--accent);">Switch to</button>` : ''}
+            <button class="btn-action-text" data-prog-reset="${p.id}">Reset to imported version</button>
+            <button class="btn-action-text" data-prog-rename="${p.id}">Rename</button>
+            ${!isActive ? `<button class="btn-action-text" data-prog-delete="${p.id}" style="color: var(--accent);">Delete</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-prog-switch]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const pid = btn.dataset.progSwitch;
+        const target = await StorageService.switchProgram(pid);
+        state.data = await StorageService.getState();
+        updateActiveProgramLabel();
+        renderProgramsSheetList();
+        renderTemplatesList();
+        renderDayStrip();
+        renderSessionView();
+        if (target) showToast(`Switched to "${target.name}"`);
+      });
+    });
+
+    listEl.querySelectorAll('[data-prog-reset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pid = btn.dataset.progReset;
+        const prog = (state.data.programs || []).find(p => p.id === pid);
+        if (!prog) return;
+        showConfirmModal(
+          'Reset to imported version?',
+          `Discard edits in "${prog.name}" and restore it as imported?`,
+          async () => {
+            await StorageService.resetProgramToBaseline(pid);
+            state.data = await StorageService.getState();
+            renderProgramsSheetList();
+            renderTemplatesList();
+            renderDayStrip();
+            renderSessionView();
+            showToast(`Reset "${prog.name}" to imported version`);
+          }
+        );
+      });
+    });
+
+    listEl.querySelectorAll('[data-prog-rename]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const pid = btn.dataset.progRename;
+        const prog = (state.data.programs || []).find(p => p.id === pid);
+        if (!prog) return;
+        const entered = prompt('Rename program:', prog.name);
+        if (entered && entered.trim()) {
+          await StorageService.renameProgram(pid, entered.trim());
+          state.data = await StorageService.getState();
+          updateActiveProgramLabel();
+          renderProgramsSheetList();
+        }
+      });
+    });
+
+    listEl.querySelectorAll('[data-prog-delete]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pid = btn.dataset.progDelete;
+        const prog = (state.data.programs || []).find(p => p.id === pid);
+        if (!prog) return;
+        showConfirmModal(
+          'Delete program?',
+          `Delete "${prog.name}" permanently? Workout history will not be affected.`,
+          async () => {
+            await StorageService.deleteProgram(pid);
+            state.data = await StorageService.getState();
+            renderProgramsSheetList();
+            showToast(`Deleted "${prog.name}"`);
+          }
+        );
+      });
+    });
+  }
+
+  function openImportProgramSheet() {
+    const sheet = document.getElementById('sheet-import-program');
+    const btnClose = document.getElementById('btn-close-import-program');
+    const fileInp = document.getElementById('input-import-program-file');
+    const txtInp = document.getElementById('textarea-import-program-json');
+    const btnVal = document.getElementById('btn-validate-program-json');
+    const errBox = document.getElementById('import-program-errors');
+    const sumBox = document.getElementById('import-program-summary');
+    const sumDetails = document.getElementById('import-summary-details');
+    if (!sheet) return;
+
+    if (fileInp) fileInp.value = '';
+    if (txtInp) txtInp.value = '';
+    if (errBox) { errBox.style.display = 'none'; errBox.innerHTML = ''; }
+    if (sumBox) sumBox.style.display = 'none';
+
+    let pendingValidJson = null;
+
+    const close = () => {
+      sheet.classList.remove('open');
+      document.body.style.overflow = '';
+    };
+    if (btnClose) btnClose.onclick = close;
+    sheet.onclick = (e) => { if (e.target === sheet) close(); };
+
+    const runValidation = (rawStr) => {
+      const check = StorageService.validateProgramJson(rawStr);
+      if (!check.valid) {
+        pendingValidJson = null;
+        if (sumBox) sumBox.style.display = 'none';
+        if (errBox) {
+          errBox.style.display = 'block';
+          errBox.innerHTML = `<strong>Validation failed:</strong><ul style="margin: 6px 0 0 16px; padding: 0;">${check.errors.map(e => `<li>${e}</li>`).join('')}</ul>`;
+        }
+        return false;
+      }
+
+      pendingValidJson = check.parsed;
+      if (errBox) errBox.style.display = 'none';
+      if (sumBox && sumDetails && check.summary) {
+        const s = check.summary;
+        const fmtDays = (arr) => arr.map((t, i) => `${DAY_SHORT[i]}: ${t}`).join(' · ');
+        sumDetails.innerHTML = `
+          <div><strong>${s.name}</strong> (default: ${s.defaultVariant})</div>
+          <div style="color: var(--text-muted); font-size: 12px;">${s.sessionsCount} sessions · ${s.exercisesCount} strength exercises</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;"><strong>3-day:</strong> ${fmtDays(s.schedule3Day)}</div>
+          <div style="font-size: 11px; color: var(--text-muted);"><strong>2-day:</strong> ${fmtDays(s.schedule2Day)}</div>
+        `;
+        sumBox.style.display = 'block';
+      }
+      return true;
+    };
+
+    if (fileInp) {
+      fileInp.onchange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (re) => {
+          const content = String(re.target?.result || '');
+          if (txtInp) txtInp.value = content;
+          runValidation(content);
+        };
+        reader.readAsText(file);
+      };
+    }
+
+    if (btnVal) {
+      btnVal.onclick = () => {
+        runValidation(txtInp?.value || '');
+      };
+    }
+
+    const doImport = async (activate) => {
+      if (!pendingValidJson) return;
+      const created = await StorageService.importProgram(pendingValidJson, { activate });
+      state.data = await StorageService.getState();
+      close();
+      updateActiveProgramLabel();
+      renderTemplatesList();
+      renderDayStrip();
+      renderSessionView();
+      showToast(activate ? `Imported & activated "${created.name}"` : `Imported "${created.name}"`);
+    };
+
+    document.getElementById('btn-import-prog-activate').onclick = () => doImport(true);
+    document.getElementById('btn-import-prog-only').onclick = () => doImport(false);
+    document.getElementById('btn-import-prog-cancel').onclick = close;
+
+    sheet.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function downloadJsonFile(obj, filename) {
+    const jsonStr = JSON.stringify(obj, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportActiveProgram() {
+    const exported = StorageService.exportActiveProgramObject(state.data);
+    const slug = String(exported.name || 'program').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'program';
+    downloadJsonFile(exported, `${slug}.json`);
+    showToast(`Exported "${exported.name}"`);
+  }
+
+  async function downloadExampleProgramFile() {
+    try {
+      const res = await fetch('./data/programs/muaythai-strength-v1.json');
+      if (res.ok) {
+        const json = await res.json();
+        downloadJsonFile(json, 'muaythai-strength-v1.json');
+        showToast('Downloaded example program file');
+        return;
+      }
+    } catch (e) {
+      // Fallback to embedded example object
+    }
+    downloadJsonFile(BUILTIN_EXAMPLE_PROGRAM, 'muaythai-strength-v1.json');
+    showToast('Downloaded example program file');
+  }
+
+  async function copyProgramFormatInstructions() {
+    const text = StorageService.getProgramFormatInstructionsText();
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        showToast('Copied format instructions to clipboard');
+        return;
+      }
+    } catch (e) {}
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast('Copied format instructions');
+  }
+
   function swapArrayItems(arr, i, j) {
     if (j < 0 || j >= arr.length) return false;
     const temp = arr[i];
@@ -3775,6 +4209,16 @@
         setTemplatesViewMode('week');
       });
     }
+
+    // Programs picker button in Templates header
+    const btnOpenPrograms = document.getElementById('btn-open-programs');
+    if (btnOpenPrograms) {
+      btnOpenPrograms.addEventListener('click', () => {
+        unlockAudioContext();
+        openProgramsSheet();
+      });
+    }
+    updateActiveProgramLabel();
 
     // New session button
     const btnNewSession = document.getElementById('btn-new-session');

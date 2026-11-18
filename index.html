@@ -85,7 +85,7 @@
       <!-- TAB 2: TEMPLATES -->
       <section id="view-templates" class="view-pane">
         <div class="view-content">
-          <!-- Templates Top Bar (Sessions | Week Segmented Control) -->
+          <!-- Templates Top Bar (Sessions | Week Segmented Control + Program Row) -->
           <div id="templates-top-bar" class="templates-top-bar">
             <div class="templates-header-row">
               <h2 class="session-title" style="font-size: 1.25rem; margin: 0;">Templates</h2>
@@ -94,6 +94,10 @@
                 <button id="btn-tpl-mode-week" class="btn-plan-toggle" role="tab" aria-selected="false">Week</button>
               </div>
             </div>
+            <button id="btn-open-programs" class="program-picker-row" type="button">
+              <span>Program · <strong id="label-active-program-name">Default program</strong></span>
+              <span class="chevron-sm">▾</span>
+            </button>
           </div>
 
           <!-- Sessions Index List -->
@@ -559,6 +563,59 @@
           <button id="btn-close-pick-day-session" class="btn-action-text">✕</button>
         </div>
         <div id="pick-day-session-list" class="pick-day-session-list"></div>
+      </div>
+    </div>
+
+    <!-- Programs Management Bottom Sheet -->
+    <div id="sheet-programs" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="programs-sheet-title">
+      <div class="bottom-sheet">
+        <div class="sheet-header">
+          <h3 id="programs-sheet-title" class="sheet-title">Programs</h3>
+          <button id="btn-close-programs" class="btn-action-text">✕</button>
+        </div>
+        <div id="programs-list-container" class="programs-list-container"></div>
+        <div class="programs-sheet-footer">
+          <button id="btn-prog-open-import" class="btn-action-text" style="flex: 1;">Import program</button>
+          <button id="btn-prog-export" class="btn-action-text" style="flex: 1;">Export program</button>
+        </div>
+        <div class="programs-sheet-footer" style="margin-top: 8px;">
+          <button id="btn-prog-download-example" class="btn-action-text" style="flex: 1; font-size: 12px;">Download example file</button>
+          <button id="btn-prog-copy-instructions" class="btn-action-text" style="flex: 1; font-size: 12px;">Copy format instructions</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Import Program Bottom Sheet -->
+    <div id="sheet-import-program" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="import-program-sheet-title">
+      <div class="bottom-sheet">
+        <div class="sheet-header">
+          <h3 id="import-program-sheet-title" class="sheet-title">Import Program</h3>
+          <button id="btn-close-import-program" class="btn-action-text">✕</button>
+        </div>
+        <div class="import-program-body">
+          <label class="btn-action-text" style="text-align: center; cursor: pointer; width: 100%; box-sizing: border-box;">
+            Choose .json file
+            <input type="file" id="input-import-program-file" accept=".json,application/json" style="display: none;">
+          </label>
+          <div class="editor-field-row" style="margin-top: 8px;">
+            <label class="editor-field-label" for="textarea-import-program-json">Or paste JSON</label>
+            <textarea id="textarea-import-program-json" class="input-quick-add editor-textarea" rows="5" placeholder='{"format":"training-planner-program","version":1,...}'></textarea>
+          </div>
+          <button id="btn-validate-program-json" class="btn-action-text" style="margin-top: 8px; width: 100%;">Validate JSON</button>
+
+          <div id="import-program-errors" class="import-error-list" style="display: none;"></div>
+
+          <div id="import-program-summary" class="import-summary-card" style="display: none;">
+            <div id="import-summary-details" class="import-summary-details"></div>
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
+              <button id="btn-import-prog-activate" class="btn-primary-action" style="width: 100%; min-height: 42px;">Import and activate</button>
+              <div style="display: flex; gap: 8px;">
+                <button id="btn-import-prog-only" class="btn-action-text" style="flex: 1;">Import only</button>
+                <button id="btn-import-prog-cancel" class="btn-action-text" style="flex: 1;">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
