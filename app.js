@@ -8,7 +8,7 @@
   'use strict';
 
   // Application Version
-  const APP_VERSION = 'v2.3a';
+  const APP_VERSION = '2.3c';
 
   // Day Name Constants
   const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -42,22 +42,38 @@
   };
 
   /* ==========================================================================
-     Calendar & Date Helpers
+     Calendar & Date Helpers (Local Date, Monday-Start ISO Weeks)
      ========================================================================== */
 
+  function toLocalDateKey(date) {
+    const d = (date instanceof Date) ? date : new Date(date);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function parseLocalDateKey(dateKey) {
+    const parts = String(dateKey || '').split('-').map(Number);
+    return new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+  }
+
+  function getLocalDayIndex(date) {
+    return (date.getDay() + 6) % 7; // Monday = 0 ... Sunday = 6
+  }
+
   function getIsoWeekString(date) {
-    const target = new Date(date.valueOf());
-    const dayNr = (date.getDay() + 6) % 7; // Monday = 0
-    target.setDate(target.getDate() - dayNr + 3); // Thursday in target week
-    const firstThursday = target.valueOf();
-    target.setMonth(0, 1);
-    if (target.getDay() !== 4) {
-      target.setMonth(0, 1 + ((4 - target.getDay()) + 7) % 7);
-    }
-    const weekNumber = 1 + Math.ceil((firstThursday - target) / 604800000);
-    const year = new Date(firstThursday).getFullYear();
-    const padWeek = weekNumber < 10 ? '0' + weekNumber : weekNumber;
-    return `${year}-W${padWeek}`;
+    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const dayNr = (d.getDay() + 6) % 7; // Monday = 0
+    d.setDate(d.getDate() - dayNr + 3); // Nearest Thursday (local)
+    const isoYear = d.getFullYear();
+    const jan4 = new Date(isoYear, 0, 4);
+    const jan4DayNr = (jan4.getDay() + 6) % 7;
+    const week1Monday = new Date(isoYear, 0, 4 - jan4DayNr);
+    const diffDays = Math.round((d - week1Monday) / 86400000);
+    const weekNumber = 1 + Math.floor(diffDays / 7);
+    const padWeek = weekNumber < 10 ? '0' + weekNumber : String(weekNumber);
+    return `${isoYear}-W${padWeek}`;
   }
 
   function parseIsoWeek(isoStr) {
@@ -70,27 +86,31 @@
 
   function getWeekDates(isoStr) {
     const { year, weekNumber } = parseIsoWeek(isoStr);
-    const simple = new Date(Date.UTC(year, 0, 4));
-    const day = (simple.getUTCDay() + 6) % 7;
-    const mondayWeek1 = new Date(simple.valueOf());
-    mondayWeek1.setUTCDate(simple.getUTCDate() - day);
-
-    const mondayTarget = new Date(mondayWeek1.valueOf());
-    mondayTarget.setUTCDate(mondayWeek1.getUTCDate() + (weekNumber - 1) * 7);
+    const jan4 = new Date(year, 0, 4);
+    const jan4DayNr = (jan4.getDay() + 6) % 7;
+    const week1Monday = new Date(year, 0, 4 - jan4DayNr);
+    const monday = new Date(
+      week1Monday.getFullYear(),
+      week1Monday.getMonth(),
+      week1Monday.getDate() + (weekNumber - 1) * 7
+    );
 
     const dates = [];
     for (let i = 0; i < 7; i++) {
-      const d = new Date(mondayTarget.valueOf());
-      d.setUTCDate(mondayTarget.getUTCDate() + i);
-      dates.push(d);
+      dates.push(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i));
     }
     return dates;
   }
 
+  function getLocalDateForWeekDay(isoStr, dayIndex) {
+    const dates = getWeekDates(isoStr);
+    const d = dates[dayIndex] || dates[0];
+    return toLocalDateKey(d);
+  }
+
   function shiftIsoWeek(isoStr, offset) {
     const dates = getWeekDates(isoStr);
-    const midWeek = new Date(dates[3].valueOf());
-    midWeek.setDate(midWeek.getDate() + offset * 7);
+    const midWeek = new Date(dates[3].getFullYear(), dates[3].getMonth(), dates[3].getDate() + offset * 7);
     return getIsoWeekString(midWeek);
   }
 
@@ -291,24 +311,62 @@
     return schedule;
   }
 
+  function getLogKeyByDate(localDateKey, sessionId) {
+    return `${localDateKey}|${sessionId}`;
+  }
+
   function getSessionLogKey(isoWeek, dayIndex, sessionId) {
-    return `${isoWeek}_${dayIndex}_${sessionId}`;
+    const localDateKey = getLocalDateForWeekDay(isoWeek, dayIndex);
+    return getLogKeyByDate(localDateKey, sessionId);
+  }
+
+  function isRestSessionId(sessionId) {
+    if (!sessionId || sessionId === 'rest') return true;
+    const tpl = state.data?.templates?.[sessionId];
+    return !!(tpl && (tpl.kind === 'rest' || tpl.type === 'rest'));
+  }
+
+  function hasLoggedSets(log) {
+    if (!log || !Array.isArray(log.exercises)) return false;
+    return log.exercises.some(ex => Array.isArray(ex.sets) && ex.sets.some(s => s && s.done));
+  }
+
+  function isLogDone(log) {
+    if (!log) return false;
+    if (log.status === 'done') return true;
+    if (!log.status && hasLoggedSets(log)) return true;
+    return false;
+  }
+
+  function getLogLocalDate(log, key) {
+    if (log && log.date && /^\d{4}-\d{2}-\d{2}$/.test(log.date)) return log.date;
+    if (key && key.includes('|')) {
+      const dk = key.split('|')[0];
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dk)) return dk;
+    }
+    if (log && log.isoWeek && log.dayIndex !== undefined) {
+      return getLocalDateForWeekDay(log.isoWeek, log.dayIndex);
+    }
+    if (log && (log.finishedAt || log.startedAt)) {
+      return toLocalDateKey(new Date(log.finishedAt || log.startedAt));
+    }
+    return null;
   }
 
   function getOrCreateLog(isoWeek, dayIndex, sessionId) {
-    const key = getSessionLogKey(isoWeek, dayIndex, sessionId);
+    const localDateKey = getLocalDateForWeekDay(isoWeek, dayIndex);
+    const key = getLogKeyByDate(localDateKey, sessionId);
     if (!state.data.logs[key]) {
       const template = state.data.templates[sessionId] || { main: [], warmup: [], cooldown: [] };
       state.data.logs[key] = {
         id: key,
+        date: localDateKey,
         isoWeek,
         dayIndex,
         sessionId,
         status: 'planned',
         startedAt: null,
         finishedAt: null,
-        completed: false,
-        completedAt: null,
         templateSnapshot: JSON.parse(JSON.stringify(template)),
         exercises: [],
         sessionNote: '',
@@ -325,8 +383,9 @@
       };
     }
     const log = state.data.logs[key];
+    if (!log.date) log.date = localDateKey;
     if (!log.status) {
-      log.status = log.completed ? 'done' : 'planned';
+      log.status = hasLoggedSets(log) ? 'done' : 'planned';
     }
     return log;
   }
@@ -365,9 +424,10 @@
       const isSelected = (dayIdx === state.selectedDayIndex);
       const isToday = (state.currentIsoWeek === state.todayIsoWeek && dayIdx === state.todayDayIndex);
 
-      const logKey = getSessionLogKey(state.currentIsoWeek, dayIdx, sessId);
+      const localDateKey = toLocalDateKey(date);
+      const logKey = getLogKeyByDate(localDateKey, sessId);
       const log = state.data.logs[logKey];
-      const isDone = log && (log.completed || log.status === 'done');
+      const isDone = isLogDone(log);
       const isSkipped = log && log.status === 'skipped';
       const isPartial = log && !isDone && !isSkipped && (log.status === 'in_progress' || hasLogActivity(log));
 
@@ -443,7 +503,7 @@
     const log = getOrCreateLog(state.currentIsoWeek, state.selectedDayIndex, sessionId);
 
     // Check if session has started
-    const hasStarted = (log.exercises && log.exercises.length > 0) || log.completed;
+    const hasStarted = (log.exercises && log.exercises.length > 0) || isLogDone(log) || log.status === 'in_progress';
 
     // Get session model: from snapshot if started, otherwise live template
     let template = null;
@@ -502,9 +562,9 @@
     const durationNote = template.durationNote || '';
     const goal = template.goal || '';
     const when = template.when || '';
-    const status = log.status || (log.completed ? 'done' : 'planned');
+    const status = log.status || (isLogDone(log) ? 'done' : 'planned');
     const isInProgress = (status === 'in_progress');
-    const isDone = (status === 'done');
+    const isDone = isLogDone(log);
 
     container.innerHTML = `
       <div class="session-header">
@@ -720,8 +780,6 @@
     log.status = 'done';
     if (!log.startedAt) log.startedAt = nowIso;
     log.finishedAt = nowIso;
-    log.completed = true;
-    log.completedAt = nowIso;
     stopElapsedTimer();
     saveState();
     renderDayStrip();
@@ -758,9 +816,7 @@
   function undoFinishSession(log) {
     unlockAudioContext();
     log.status = 'planned';
-    log.completed = false;
     log.finishedAt = null;
-    log.completedAt = null;
     saveState();
     renderDayStrip();
     renderSessionView();
@@ -874,7 +930,7 @@
     const btnReopen = sheet.querySelector('#menu-btn-reopen');
     const btnCancel = sheet.querySelector('#menu-btn-cancel');
 
-    const status = log.status || (log.completed ? 'done' : 'planned');
+    const status = log.status || (isLogDone(log) ? 'done' : 'planned');
     if (btnSkip) {
       btnSkip.style.display = status === 'skipped' ? 'none' : 'block';
       btnSkip.onclick = () => {
@@ -882,12 +938,9 @@
         document.body.style.overflow = '';
         showConfirmModal('Skip workout?', 'Mark this session as skipped?', () => {
           const prevStatus = log.status;
-          const prevCompleted = log.completed;
           const prevFinished = log.finishedAt;
           log.status = 'skipped';
-          log.completed = false;
           log.finishedAt = null;
-          log.completedAt = null;
           stopElapsedTimer();
           saveState();
           renderDayStrip();
@@ -895,9 +948,7 @@
           if (state.activeTab === 'progress') renderProgressView();
           showToast('Workout skipped', () => {
             log.status = prevStatus || 'planned';
-            log.completed = !!prevCompleted;
             log.finishedAt = prevFinished || null;
-            log.completedAt = prevFinished || null;
             saveState();
             renderDayStrip();
             renderSessionView();
@@ -1708,15 +1759,6 @@
     renderSessionView();
   }
 
-  function checkAutoSessionComplete(log) {
-    if (!log.exercises || log.exercises.length === 0) return;
-    const allDone = log.exercises.every(ex => ex.sets && ex.sets.length > 0 && ex.sets.every(s => s.done));
-    log.completed = allDone;
-    if (allDone && !log.completedAt) {
-      log.completedAt = new Date().toISOString();
-    }
-  }
-
   function checkEligibleForWeightBump(exerciseId, targetRepMax) {
     if (!targetRepMax || targetRepMax <= 0) return false;
     const logKeys = Object.keys(state.data.logs || {}).sort().reverse();
@@ -2081,125 +2123,302 @@
   }
 
   /* ==========================================================================
-     Progress & Consistency View (Minimal SVG Chart)
+     Progress & Consistency View (Single Source of Truth: logs[date|id].status)
      ========================================================================== */
 
-  function renderProgressView() {
-    // 1. Streak and Total
-    let totalCompleted = 0;
-    Object.values(state.data.logs || {}).forEach(log => {
-      if (log.completed) totalCompleted++;
+  function computeProgressStats() {
+    const now = new Date();
+    const todayKey = toLocalDateKey(now);
+    const todayIsoWeek = getIsoWeekString(now);
+    const monthPrefix = todayKey.slice(0, 7);
+
+    const doneByDate = new Map();
+    const skippedByDate = new Map();
+
+    const logs = state.data?.logs || {};
+    Object.keys(logs).forEach(key => {
+      const log = logs[key];
+      if (!log) return;
+      const sessId = log.sessionId || (key.includes('|') ? key.split('|')[1] : '');
+      if (isRestSessionId(sessId)) return;
+      const dKey = getLogLocalDate(log, key);
+      if (!dKey) return;
+
+      if (isLogDone(log)) {
+        if (!doneByDate.has(dKey)) doneByDate.set(dKey, []);
+        doneByDate.get(dKey).push({ key, log });
+      } else if (log.status === 'skipped') {
+        if (!skippedByDate.has(dKey)) skippedByDate.set(dKey, []);
+        skippedByDate.get(dKey).push({ key, log });
+      }
     });
 
-    const streak = calculateWeeklyStreak();
-    const streakLabel = document.getElementById('progress-streak-label');
-    const totalLabel = document.getElementById('progress-total-label');
-    if (streakLabel) streakLabel.textContent = `Streak: ${streak} wks`;
-    if (totalLabel) totalLabel.textContent = `Done: ${totalCompleted} sessions`;
+    // 1. Sessions this week (Monday-start ISO week in local time)
+    const weekSchedule = getWeekSchedule(todayIsoWeek);
+    const weekDates = getWeekDates(todayIsoWeek);
+    const weekDateKeys = new Set(weekDates.map(toLocalDateKey));
+    const weekPlanned = weekSchedule.filter(sid => !isRestSessionId(sid)).length;
 
-    // 2. Exercise List
-    const listEl = document.getElementById('progress-exercise-list');
-    if (!listEl) return;
-
-    // Collect all exercises with logged data
-    const exMap = new Map();
-    Object.values(state.data.logs || {}).forEach(log => {
-      (log.exercises || []).forEach(ex => {
-        if (!exMap.has(ex.exerciseId)) {
-          exMap.set(ex.exerciseId, ex.name || state.data.library[ex.exerciseId]?.name || ex.exerciseId);
-        }
-      });
+    let weekDone = 0;
+    weekDateKeys.forEach(dk => {
+      const arr = doneByDate.get(dk);
+      if (arr) weekDone += arr.length;
     });
 
-    // Default core lifts if empty
-    if (exMap.size === 0) {
-      exMap.set('back-squat', 'Barbell back squat');
-      exMap.set('bench-press', 'Barbell bench press');
-      exMap.set('conventional-deadlift', 'Conventional deadlift');
-    }
-
-    listEl.innerHTML = Array.from(exMap.entries()).map(([id, name]) => {
-      const isExpanded = (state.expandedProgressExerciseId === id);
-      return `
-        <div class="progress-item-wrapper">
-          <div class="progress-item-row" data-progress-toggle="${id}">
-            <strong style="font-size: 14px; color: var(--text);">${name}</strong>
-            <span style="font-size: 12px; color: var(--text-dim);">${isExpanded ? '▲' : '▼'}</span>
-          </div>
-          ${isExpanded ? `<div class="progress-chart-box" id="chart-box-${id}"></div>` : ''}
-        </div>
-      `;
-    }).join('');
-
-    listEl.querySelectorAll('[data-progress-toggle]').forEach(row => {
-      row.addEventListener('click', () => {
-        const id = row.dataset.progressToggle;
-        state.expandedProgressExerciseId = state.expandedProgressExerciseId === id ? null : id;
-        renderProgressView();
-        if (state.expandedProgressExerciseId) {
-          drawMinimalSvgChart(state.expandedProgressExerciseId);
-        }
-      });
+    // 2. Sessions this month (local calendar month)
+    let monthDone = 0;
+    doneByDate.forEach((arr, dk) => {
+      if (dk.startsWith(monthPrefix)) {
+        monthDone += arr.length;
+      }
     });
 
-    if (state.expandedProgressExerciseId) {
-      drawMinimalSvgChart(state.expandedProgressExerciseId);
-    }
-  }
-
-  function calculateWeeklyStreak() {
+    // 3. Session streak (walk backward day by day in local time)
     let streak = 0;
-    let cur = state.todayIsoWeek;
+    for (let offset = 0; offset < 365; offset++) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+      const dKey = toLocalDateKey(d);
+      const isoW = getIsoWeekString(d);
+      const dIdx = getLocalDayIndex(d);
+      const sched = getWeekSchedule(isoW);
+      const sessId = sched[dIdx];
 
-    for (let i = 0; i < 52; i++) {
-      const schedule = getWeekSchedule(cur);
-      let weekDone = false;
-      schedule.forEach((sessId, dIdx) => {
-        const key = getSessionLogKey(cur, dIdx, sessId);
-        if (state.data.logs[key]?.completed) weekDone = true;
-      });
+      const doneList = doneByDate.get(dKey) || [];
+      const skippedList = skippedByDate.get(dKey) || [];
 
-      if (weekDone) {
-        streak++;
-        cur = shiftIsoWeek(cur, -1);
+      if (doneList.length > 0) {
+        streak += doneList.length;
+      } else if (isRestSessionId(sessId)) {
+        continue;
+      } else if (dKey === todayKey && skippedList.length === 0) {
+        // Today is not finished yet; does not break streak
+        continue;
       } else {
         break;
       }
     }
-    return streak;
+
+    return {
+      weekDone,
+      weekPlanned,
+      monthDone,
+      streak,
+      todayKey,
+      todayIsoWeek,
+      doneByDate,
+      skippedByDate
+    };
   }
 
-  function drawMinimalSvgChart(exerciseId) {
-    const box = document.getElementById(`chart-box-${exerciseId}`);
-    if (!box) return;
+  function calculateSessionStreak() {
+    return computeProgressStats().streak;
+  }
 
-    // Collect chronological points
-    const points = [];
-    const logKeys = Object.keys(state.data.logs || {}).sort();
+  function renderProgressView() {
+    // Re-sync from storage to avoid stale renders
+    state.data = StorageService.getStateSync();
+    const stats = computeProgressStats();
 
-    logKeys.forEach(k => {
-      const log = state.data.logs[k];
-      const ex = (log.exercises || []).find(e => e.exerciseId === exerciseId);
-      if (ex && ex.sets && ex.sets.length > 0) {
-        const doneSets = ex.sets.filter(s => s.done && Number(s.kg) > 0 && Number(s.reps) > 0);
-        if (doneSets.length > 0) {
-          let topKg = 0;
-          let best1RM = 0;
-          doneSets.forEach(s => {
-            const kg = Number(s.kg);
-            const r = Number(s.reps);
-            const epley = Math.round(kg * (1 + r / 30));
-            if (kg > topKg) topKg = kg;
-            if (epley > best1RM) best1RM = epley;
-          });
+    // Show overview by default if not in detail view
+    const overviewEl = document.getElementById('progress-overview-view');
+    const detailEl = document.getElementById('progress-detail-view');
+    if (overviewEl && detailEl && !state.expandedProgressExerciseId) {
+      overviewEl.style.display = 'block';
+      detailEl.style.display = 'none';
+    }
 
-          const d = log.completedAt ? new Date(log.completedAt) : null;
-          const dateStr = d ? `${d.getDate()} ${d.toLocaleString('en-US', { month: 'short' })}` : k.split('_')[0];
-          points.push({ dateStr, kg: topKg, epley: best1RM });
+    // 1. Hero stats
+    const streakEl = document.getElementById('overview-streak-count');
+    const weekEl = document.getElementById('overview-week-count');
+    const monthEl = document.getElementById('overview-month-count');
+    if (streakEl) streakEl.textContent = String(stats.streak);
+    if (weekEl) weekEl.textContent = `${stats.weekDone} / ${stats.weekPlanned}`;
+    if (monthEl) monthEl.textContent = String(stats.monthDone);
+
+    // 2. 8-Week Consistency Dot Grid
+    renderConsistencyGrid8W(stats);
+
+    // 3. Compact Exercise List with counts & sparklines
+    renderOverviewExerciseList();
+
+    // If a detail view is currently open, refresh it too
+    if (state.expandedProgressExerciseId) {
+      renderExerciseDetailContent(state.expandedProgressExerciseId);
+    }
+  }
+
+  function renderConsistencyGrid8W(stats) {
+    const gridEl = document.getElementById('overview-consistency-grid');
+    if (!gridEl) return;
+
+    const cols = [];
+    for (let wOffset = -7; wOffset <= 0; wOffset++) {
+      const isoW = shiftIsoWeek(stats.todayIsoWeek, wOffset);
+      const { weekNumber } = parseIsoWeek(isoW);
+      const dates = getWeekDates(isoW);
+      const schedule = getWeekSchedule(isoW);
+
+      const dotsHtml = dates.map((d, dIdx) => {
+        const dKey = toLocalDateKey(d);
+        const sessId = schedule[dIdx];
+        const doneList = stats.doneByDate.get(dKey) || [];
+        const skippedList = stats.skippedByDate.get(dKey) || [];
+        const isRest = isRestSessionId(sessId);
+
+        let cls = 'dot-planned';
+        let label = `${dKey} (${DAY_SHORT[dIdx]}): planned`;
+        if (doneList.length > 0) {
+          cls = 'dot-done';
+          label = `${dKey} (${DAY_SHORT[dIdx]}): done`;
+        } else if (skippedList.length > 0) {
+          cls = 'dot-skipped';
+          label = `${dKey} (${DAY_SHORT[dIdx]}): skipped`;
+        } else if (isRest) {
+          cls = 'dot-rest';
+          label = `${dKey} (${DAY_SHORT[dIdx]}): rest`;
+        } else if (dKey < stats.todayKey) {
+          cls = 'dot-missed';
+          label = `${dKey} (${DAY_SHORT[dIdx]}): missed`;
         }
-      }
+
+        return `<div class="dot-cell" title="${label}"><span class="${cls}"></span></div>`;
+      }).join('');
+
+      cols.push(`
+        <div class="grid-week-col">
+          <span class="grid-col-label">W${weekNumber}</span>
+          ${dotsHtml}
+        </div>
+      `);
+    }
+
+    gridEl.innerHTML = cols.join('');
+  }
+
+  function collectExerciseSeries() {
+    const exData = new Map(); // exerciseId -> { id, name, points: [{ dateKey, dateStr, kg, epley }] }
+    const logs = state.data?.logs || {};
+    const entries = Object.keys(logs)
+      .map(key => ({ key, log: logs[key], dateKey: getLogLocalDate(logs[key], key) || '' }))
+      .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+
+    entries.forEach(({ log, dateKey }) => {
+      if (!log || !Array.isArray(log.exercises)) return;
+      log.exercises.forEach(ex => {
+        if (!ex || !ex.exerciseId) return;
+        const doneSets = (ex.sets || []).filter(s => s && s.done && Number(s.kg) > 0 && Number(s.reps) > 0);
+        if (doneSets.length === 0) return;
+
+        let topKg = 0;
+        let best1RM = 0;
+        doneSets.forEach(s => {
+          const kg = Number(s.kg);
+          const r = Number(s.reps);
+          const epley = Math.round(kg * (1 + r / 30));
+          if (kg > topKg) topKg = kg;
+          if (epley > best1RM) best1RM = epley;
+        });
+
+        if (!exData.has(ex.exerciseId)) {
+          exData.set(ex.exerciseId, {
+            id: ex.exerciseId,
+            name: ex.name || state.data.library?.[ex.exerciseId]?.name || ex.exerciseId,
+            points: []
+          });
+        }
+
+        const dObj = dateKey ? parseLocalDateKey(dateKey) : null;
+        const dateStr = dObj ? `${dObj.getDate()} ${dObj.toLocaleString('en-US', { month: 'short' })}` : dateKey;
+        exData.get(ex.exerciseId).points.push({ dateKey, dateStr, kg: topKg, epley: best1RM });
+      });
     });
 
+    return exData;
+  }
+
+  function generateSparklineSvg(points) {
+    if (!points || points.length === 0) return '';
+    const W = 48;
+    const H = 18;
+    const pad = 2;
+    const vals = points.map(p => p.kg);
+    const minV = Math.min(...vals);
+    const maxV = Math.max(...vals);
+    const range = (maxV - minV) || 1;
+
+    if (points.length === 1) {
+      return `<svg class="overview-ex-sparkline" viewBox="0 0 ${W} ${H}"><circle cx="${W / 2}" cy="${H / 2}" r="2.5" fill="var(--accent)"/></svg>`;
+    }
+
+    const coords = points.map((p, idx) => {
+      const x = pad + (idx / (points.length - 1)) * (W - pad * 2);
+      const y = pad + (H - pad * 2) - ((p.kg - minV) / range) * (H - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+
+    return `<svg class="overview-ex-sparkline" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points="${coords}"/></svg>`;
+  }
+
+  function renderOverviewExerciseList() {
+    const listEl = document.getElementById('overview-exercise-list');
+    if (!listEl) return;
+
+    const exMap = collectExerciseSeries();
+    const items = Array.from(exMap.values()).sort((a, b) => b.points.length - a.points.length);
+
+    if (items.length === 0) {
+      listEl.innerHTML = `<div style="padding: 16px; font-size: 13px; color: var(--text-dim); text-align: center;">No exercises logged yet</div>`;
+      return;
+    }
+
+    listEl.innerHTML = items.map(item => {
+      const latest = item.points[item.points.length - 1];
+      return `
+        <div class="overview-exercise-row" data-overview-ex="${item.id}">
+          <span class="overview-ex-name">${item.name}</span>
+          <span class="overview-ex-count">${item.points.length}×</span>
+          <span class="overview-ex-weight">${latest ? `${latest.kg} kg` : '—'}</span>
+          ${generateSparklineSvg(item.points.slice(-8))}
+          <span class="overview-ex-chevron">›</span>
+        </div>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-overview-ex]').forEach(row => {
+      row.addEventListener('click', () => {
+        openExerciseDetail(row.dataset.overviewEx);
+      });
+    });
+  }
+
+  function openExerciseDetail(exerciseId) {
+    state.expandedProgressExerciseId = exerciseId;
+    const overviewEl = document.getElementById('progress-overview-view');
+    const detailEl = document.getElementById('progress-detail-view');
+    if (overviewEl) overviewEl.style.display = 'none';
+    if (detailEl) detailEl.style.display = 'block';
+    renderExerciseDetailContent(exerciseId);
+  }
+
+  function closeExerciseDetail() {
+    state.expandedProgressExerciseId = null;
+    const overviewEl = document.getElementById('progress-overview-view');
+    const detailEl = document.getElementById('progress-detail-view');
+    if (detailEl) detailEl.style.display = 'none';
+    if (overviewEl) overviewEl.style.display = 'block';
+  }
+
+  function renderExerciseDetailContent(exerciseId) {
+    const titleEl = document.getElementById('progress-detail-title');
+    const box = document.getElementById('progress-detail-content');
+    if (!box) return;
+
+    const exMap = collectExerciseSeries();
+    const entry = exMap.get(exerciseId);
+    const name = entry?.name || state.data.library?.[exerciseId]?.name || exerciseId;
+    if (titleEl) titleEl.textContent = name;
+
+    const points = entry?.points || [];
     if (points.length === 0) {
       box.innerHTML = `<p style="font-size: 13px; color: var(--text-dim); text-align: center; padding: var(--space-3);">No data yet</p>`;
       return;
@@ -2237,16 +2456,102 @@
               <text x="${x}" y="${H - 10}" fill="var(--text-dim)" font-size="10" text-anchor="middle">${p.dateStr}</text>`;
     }).join('');
 
+    const historyRows = [...points].reverse().map(p => `
+      <div class="overview-exercise-row" style="cursor: default;">
+        <span class="overview-ex-name" style="font-weight: 500;">${p.dateStr}</span>
+        <span class="overview-ex-weight">${p.kg} kg</span>
+        <span class="overview-ex-count" style="min-width: 72px;">est 1RM ${p.epley}</span>
+      </div>
+    `).join('');
+
     box.innerHTML = `
-      <svg viewBox="0 0 ${W} ${H}" style="width: 100%; height: auto; max-height: 180px;">
-        <line x1="${padL}" y1="${getY(minVal)}" x2="${W - padR}" y2="${getY(minVal)}" stroke="var(--line-subtle)" stroke-width="1" />
-        <line x1="${padL}" y1="${getY(maxVal)}" x2="${W - padR}" y2="${getY(maxVal)}" stroke="var(--line-subtle)" stroke-width="1" />
-        <text x="${padL - 6}" y="${getY(minVal) + 4}" fill="var(--text-dim)" font-size="10" text-anchor="end">${minVal}</text>
-        <text x="${padL - 6}" y="${getY(maxVal) + 4}" fill="var(--text-dim)" font-size="10" text-anchor="end">${maxVal}</text>
-        <path d="${pathD}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" />
-        ${circles}
-      </svg>
+      <div style="background: var(--bg-surface); border: 1px solid var(--line-hairline); border-radius: var(--radius-md); padding: 12px; margin-bottom: 16px;">
+        <svg viewBox="0 0 ${W} ${H}" style="width: 100%; height: auto; max-height: 180px;">
+          <line x1="${padL}" y1="${getY(minVal)}" x2="${W - padR}" y2="${getY(minVal)}" stroke="var(--line-subtle)" stroke-width="1" />
+          <line x1="${padL}" y1="${getY(maxVal)}" x2="${W - padR}" y2="${getY(maxVal)}" stroke="var(--line-subtle)" stroke-width="1" />
+          <text x="${padL - 6}" y="${getY(minVal) + 4}" fill="var(--text-dim)" font-size="10" text-anchor="end">${minVal}</text>
+          <text x="${padL - 6}" y="${getY(maxVal) + 4}" fill="var(--text-dim)" font-size="10" text-anchor="end">${maxVal}</text>
+          <path d="${pathD}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" />
+          ${circles}
+        </svg>
+      </div>
+      <div class="overview-exercise-list">${historyRows}</div>
     `;
+  }
+
+  /* ==========================================================================
+     Sample Data Helpers (Tagged with sample: true)
+     ========================================================================== */
+
+  function loadSampleData() {
+    const now = new Date();
+    const todayKey = toLocalDateKey(now);
+    let added = 0;
+
+    for (let offset = 1; offset <= 21; offset++) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+      const dKey = toLocalDateKey(d);
+      const isoW = getIsoWeekString(d);
+      const dIdx = getLocalDayIndex(d);
+      const sched = getWeekSchedule(isoW);
+      const sessId = sched[dIdx];
+      if (isRestSessionId(sessId)) continue;
+
+      const key = getLogKeyByDate(dKey, sessId);
+      if (state.data.logs[key]) continue;
+
+      const tpl = state.data.templates[sessId] || { main: [] };
+      const finishedIso = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 19, 30, 0).toISOString();
+      const startedIso = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 18, 30, 0).toISOString();
+
+      const progressStep = Math.floor((21 - offset) / 7) * 2.5;
+      const exercises = (tpl.kind === 'strength' ? (tpl.main || []) : []).map((m, i) => {
+        const baseKg = 40 + i * 10 + progressStep;
+        const sets = [];
+        for (let s = 0; s < (m.sets || 3); s++) {
+          sets.push({ kg: baseKg, reps: m.repMax || 10, done: true });
+        }
+        return { exerciseId: m.exerciseId, name: m.name, weightKg: baseKg, sets, note: '' };
+      });
+
+      state.data.logs[key] = {
+        id: key,
+        date: dKey,
+        isoWeek: isoW,
+        dayIndex: dIdx,
+        sessionId: sessId,
+        status: 'done',
+        startedAt: startedIso,
+        finishedAt: finishedIso,
+        sample: true,
+        exercises,
+        sessionNote: 'Sample session',
+        rpe: tpl.kind === 'muay-thai' ? 8 : null,
+        duration: tpl.kind === 'cardio-mobility' ? 40 : null
+      };
+      added++;
+    }
+
+    saveState();
+    renderDayStrip();
+    renderSessionView();
+    if (state.activeTab === 'progress') renderProgressView();
+    showToast(`Loaded ${added} sample sessions`);
+  }
+
+  function removeSampleData() {
+    let removed = 0;
+    Object.keys(state.data.logs || {}).forEach(k => {
+      if (state.data.logs[k]?.sample) {
+        delete state.data.logs[k];
+        removed++;
+      }
+    });
+    saveState();
+    renderDayStrip();
+    renderSessionView();
+    if (state.activeTab === 'progress') renderProgressView();
+    showToast(`Removed ${removed} sample sessions`);
   }
 
   /* ==========================================================================
@@ -2258,7 +2563,7 @@
     if (backupLabel) {
       if (state.data.settings?.lastBackup) {
         const d = new Date(state.data.settings.lastBackup);
-        backupLabel.textContent = `${d.getFullYear()}-${(d.getMonth() + 1).toString().padStart(2, '0')}-${d.getDate().toString().padStart(2, '0')}`;
+        backupLabel.textContent = toLocalDateKey(d);
       } else {
         backupLabel.textContent = 'Never';
       }
@@ -2267,6 +2572,11 @@
     const selectTheme = document.getElementById('select-theme');
     if (selectTheme) {
       selectTheme.value = state.data.settings?.theme || 'auto';
+    }
+
+    const versionTag = document.querySelector('.app-version-tag');
+    if (versionTag) {
+      versionTag.textContent = `Training Planner ${APP_VERSION}`;
     }
   }
 
@@ -2486,6 +2796,28 @@
       }
     });
 
+    // Progress Detail Back button
+    const btnBackOverview = document.getElementById('btn-back-to-overview');
+    if (btnBackOverview) {
+      btnBackOverview.addEventListener('click', closeExerciseDetail);
+    }
+
+    // Sample data buttons in Settings
+    const btnLoadSample = document.getElementById('btn-load-sample-data');
+    if (btnLoadSample) {
+      btnLoadSample.addEventListener('click', loadSampleData);
+    }
+    const btnRemoveSample = document.getElementById('btn-remove-sample-data');
+    if (btnRemoveSample) {
+      btnRemoveSample.addEventListener('click', removeSampleData);
+    }
+
+    // Update Settings version label on startup
+    const versionTag = document.querySelector('.app-version-tag');
+    if (versionTag) {
+      versionTag.textContent = `Training Planner ${APP_VERSION}`;
+    }
+
     // 6. Initial Render
     switchTab('plan');
   }
@@ -2580,6 +2912,106 @@
   function applyTheme(theme) {
     document.body.className = `theme-${theme}`;
   }
+
+  /* ==========================================================================
+     Self-Test (Not shown in UI; invoke window.selfTest() in console)
+     ========================================================================== */
+  window.selfTest = function selfTest() {
+    const prevWeek = state.currentIsoWeek;
+    const prevDayIdx = state.selectedDayIndex;
+    const prevTab = state.activeTab;
+
+    const now = new Date();
+    const todayIsoWeek = getIsoWeekString(now);
+    const todayDayIdx = getLocalDayIndex(now);
+    const schedule = getWeekSchedule(todayIsoWeek);
+
+    let testDayIdx = todayDayIdx;
+    let testSessionId = schedule[testDayIdx];
+    if (isRestSessionId(testSessionId)) {
+      const nonRestIdx = schedule.findIndex(sid => !isRestSessionId(sid));
+      if (nonRestIdx === -1) {
+        const msg = 'FAIL: No non-rest session found in current week schedule';
+        console.log(msg);
+        return msg;
+      }
+      testDayIdx = nonRestIdx;
+      testSessionId = schedule[testDayIdx];
+    }
+
+    const testLocalDate = getLocalDateForWeekDay(todayIsoWeek, testDayIdx);
+    const testKey = getLogKeyByDate(testLocalDate, testSessionId);
+    const hadOriginal = Object.prototype.hasOwnProperty.call(state.data.logs, testKey);
+    const originalSnapshot = hadOriginal ? JSON.parse(JSON.stringify(state.data.logs[testKey])) : null;
+
+    let result = 'PASS';
+    try {
+      // Establish clean baseline without this day's log
+      if (hadOriginal) {
+        delete state.data.logs[testKey];
+      }
+      state.currentIsoWeek = todayIsoWeek;
+      state.selectedDayIndex = testDayIdx;
+      renderDayStrip();
+      const before = computeProgressStats();
+
+      // Create temporary log for today's session and mark done via the same button handler
+      const tempLog = getOrCreateLog(todayIsoWeek, testDayIdx, testSessionId);
+      const template = state.data.templates[testSessionId] || { id: testSessionId, kind: 'strength', shortTitle: testSessionId };
+      handleMarkAsDone(tempLog, template, { skipConfirm: true, silent: true });
+
+      renderProgressView();
+      const after = computeProgressStats();
+
+      const storedLog = state.data.logs[testKey];
+      if (!storedLog || storedLog.status !== 'done') {
+        throw new Error(`Expected logs["${testKey}"].status === "done", got "${storedLog?.status}"`);
+      }
+      if (!storedLog.startedAt || !storedLog.finishedAt) {
+        throw new Error('Expected startedAt and finishedAt to be populated');
+      }
+      if (after.weekDone !== before.weekDone + 1) {
+        throw new Error(`Expected weekDone to increase from ${before.weekDone} to ${before.weekDone + 1}, got ${after.weekDone}`);
+      }
+      const weekCountText = document.getElementById('overview-week-count')?.textContent?.trim();
+      const expectedWeekText = `${after.weekDone} / ${after.weekPlanned}`;
+      if (weekCountText !== expectedWeekText) {
+        throw new Error(`Expected #overview-week-count to be "${expectedWeekText}", got "${weekCountText}"`);
+      }
+      if (testDayIdx === todayDayIdx) {
+        if (after.streak !== before.streak + 1 || after.streak < 1) {
+          throw new Error(`Expected streak to increase from ${before.streak} to ${before.streak + 1}, got ${after.streak}`);
+        }
+      } else if (after.streak < before.streak) {
+        throw new Error(`Expected streak not to decrease (before=${before.streak}, after=${after.streak})`);
+      }
+
+      const doneDot = document.querySelector(`#day-strip-container .day-pill[data-day-index="${testDayIdx}"] .day-pill-dot.done`);
+      if (!doneDot) {
+        throw new Error(`Expected week strip pill for day ${testDayIdx} to show .day-pill-dot.done`);
+      }
+    } catch (err) {
+      result = `FAIL: ${err.message || err}`;
+    } finally {
+      // Clean up temporary log and restore original state
+      if (hadOriginal) {
+        state.data.logs[testKey] = originalSnapshot;
+      } else {
+        delete state.data.logs[testKey];
+      }
+      state.currentIsoWeek = prevWeek;
+      state.selectedDayIndex = prevDayIdx;
+      saveState();
+      renderDayStrip();
+      renderSessionView();
+      if (prevTab === 'progress') {
+        renderProgressView();
+      }
+    }
+
+    console.log(result);
+    return result;
+  };
 
   // Start app
   if (document.readyState === 'loading') {

@@ -6,6 +6,35 @@
 
 const STORAGE_V2_KEY = 'training_planner_v2_data';
 const STORAGE_V1_KEY = 'training_planner_v1_data';
+const CURRENT_SCHEMA_VERSION = 3;
+
+function toLocalDateKey(date) {
+  const d = (date instanceof Date) ? date : new Date(date);
+  if (isNaN(d.getTime())) return null;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function isoWeekDayToLocalDateKey(isoWeekStr, dayIndex) {
+  if (!isoWeekStr || typeof isoWeekStr !== 'string' || !isoWeekStr.includes('-W')) return null;
+  const parts = isoWeekStr.split('-W');
+  const year = parseInt(parts[0], 10);
+  const weekNumber = parseInt(parts[1], 10);
+  if (isNaN(year) || isNaN(weekNumber)) return null;
+  const jan4 = new Date(year, 0, 4);
+  const jan4DayNr = (jan4.getDay() + 6) % 7; // Mon=0..Sun=6
+  const week1Monday = new Date(year, 0, 4 - jan4DayNr);
+  const dIdx = Number.isFinite(Number(dayIndex)) ? Number(dayIndex) : 0;
+  const target = new Date(week1Monday.getFullYear(), week1Monday.getMonth(), week1Monday.getDate() + (weekNumber - 1) * 7 + dIdx);
+  return toLocalDateKey(target);
+}
+
+function logHasDoneSets(log) {
+  if (!log || !Array.isArray(log.exercises)) return false;
+  return log.exercises.some(ex => Array.isArray(ex.sets) && ex.sets.some(s => s && s.done));
+}
 
 /**
  * Concise cues (max ~12 words) for the exercise library
@@ -60,7 +89,7 @@ function createSeedData() {
 
   if (!plan) {
     return {
-      version: 2,
+      version: CURRENT_SCHEMA_VERSION,
       library,
       templates,
       logs: {},
@@ -149,7 +178,7 @@ function createSeedData() {
   });
 
   return {
-    version: 2,
+    version: CURRENT_SCHEMA_VERSION,
     library,
     templates,
     logs: {},
@@ -160,6 +189,117 @@ function createSeedData() {
       updatedAt: now
     }
   };
+}
+
+/**
+ * Migration from v2 (or unnormalized v3) to v3:
+ * - Canonical log keys: "<local YYYY-MM-DD>|<sessionId>"
+ * - Single source of truth: log.status in 'planned' | 'in_progress' | 'done' | 'skipped'
+ *   with startedAt and finishedAt.
+ * - Existing logs without a status (or legacy completed=true) with logged sets count as 'done'.
+ */
+function migrateToV3(data) {
+  if (!data || typeof data !== 'object') return createSeedData();
+  const seed = createSeedData();
+  const out = data;
+  const oldLogs = out.logs || {};
+  const newLogs = {};
+  const VALID_STATUSES = new Set(['planned', 'in_progress', 'done', 'skipped']);
+
+  Object.keys(oldLogs).forEach(origKey => {
+    const raw = oldLogs[origKey];
+    if (!raw || typeof raw !== 'object') return;
+
+    let localDate = null;
+    let sessionId = raw.sessionId || null;
+
+    if (origKey.includes('|')) {
+      const [dk, sid] = origKey.split('|');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dk)) localDate = dk;
+      if (sid && !sessionId) sessionId = sid;
+    } else if (origKey.includes('_')) {
+      const parts = origKey.split('_');
+      const wk = raw.isoWeek || parts[0];
+      const dIdx = raw.dayIndex !== undefined ? raw.dayIndex : parseInt(parts[1], 10);
+      if (!sessionId && parts.length >= 3) sessionId = parts.slice(2).join('_');
+      localDate = isoWeekDayToLocalDateKey(wk, dIdx);
+    }
+
+    if (!localDate && raw.date && /^\d{4}-\d{2}-\d{2}$/.test(raw.date)) {
+      localDate = raw.date;
+    }
+    if (!localDate && (raw.finishedAt || raw.completedAt || raw.startedAt || raw.date)) {
+      localDate = toLocalDateKey(raw.finishedAt || raw.completedAt || raw.startedAt || raw.date);
+    }
+    if (!localDate && raw.isoWeek !== undefined && raw.dayIndex !== undefined) {
+      localDate = isoWeekDayToLocalDateKey(raw.isoWeek, raw.dayIndex);
+    }
+    if (!localDate) {
+      localDate = toLocalDateKey(new Date());
+    }
+    if (!sessionId) sessionId = 'unknown';
+
+    // Determine canonical status
+    let status = VALID_STATUSES.has(raw.status) ? raw.status : null;
+    if (status === 'planned' && raw.completed === true) {
+      status = 'done';
+    }
+    if (!status) {
+      if (raw.completed === true || logHasDoneSets(raw)) {
+        status = 'done';
+      } else {
+        status = 'planned';
+      }
+    }
+
+    const finishedAt = status === 'done'
+      ? (raw.finishedAt || raw.completedAt || raw.updatedAt || null)
+      : null;
+    const startedAt = raw.startedAt || (status === 'done' ? finishedAt : null);
+
+    const newKey = `${localDate}|${sessionId}`;
+    const normalized = {
+      ...raw,
+      id: newKey,
+      date: localDate,
+      sessionId,
+      status,
+      startedAt,
+      finishedAt
+    };
+    delete normalized.completed;
+    delete normalized.completedAt;
+
+    // If duplicate key exists during migration, prefer 'done' > 'in_progress' > 'skipped' > 'planned'
+    const rank = { done: 4, in_progress: 3, skipped: 2, planned: 1 };
+    if (!newLogs[newKey] || (rank[normalized.status] || 0) >= (rank[newLogs[newKey].status] || 0)) {
+      newLogs[newKey] = normalized;
+    }
+  });
+
+  out.logs = newLogs;
+
+  // Backfill missing template display fields from seed without overwriting edits
+  if (!out.templates) out.templates = seed.templates;
+  Object.keys(seed.templates).forEach(tid => {
+    if (out.templates[tid]) {
+      if (!out.templates[tid].durationText && seed.templates[tid].durationText) {
+        out.templates[tid].durationText = seed.templates[tid].durationText;
+      }
+      if (!out.templates[tid].subtitle && seed.templates[tid].subtitle) {
+        out.templates[tid].subtitle = seed.templates[tid].subtitle;
+      }
+      if (seed.templates[tid].durationNote && !out.templates[tid].durationNote) {
+        out.templates[tid].durationNote = seed.templates[tid].durationNote;
+      }
+    }
+  });
+
+  if (!out.library) out.library = seed.library;
+  if (!out.weeks) out.weeks = {};
+  if (!out.settings) out.settings = seed.settings;
+  out.version = CURRENT_SCHEMA_VERSION;
+  return out;
 }
 
 /**
@@ -458,42 +598,13 @@ const StorageService = {
       const v2Raw = localStorage.getItem(STORAGE_V2_KEY);
       if (v2Raw) {
         const parsed = JSON.parse(v2Raw);
-        if (parsed && parsed.version === 2) {
-          // Normalize logs and templates for v2.1
-          let changed = false;
-          if (parsed.logs) {
-            Object.values(parsed.logs).forEach(log => {
-              if (!log.status) {
-                log.status = log.completed ? 'done' : 'planned';
-                log.startedAt = log.startedAt || (log.completed ? log.completedAt : null);
-                log.finishedAt = log.finishedAt || (log.completed ? log.completedAt : null);
-                changed = true;
-              }
-            });
+        if (parsed && (parsed.version === 2 || parsed.version === 3)) {
+          const needsMigration = parsed.version < CURRENT_SCHEMA_VERSION;
+          const normalized = needsMigration ? migrateToV3(parsed) : parsed;
+          if (needsMigration) {
+            await this.saveState(normalized);
           }
-          const seed = createSeedData();
-          if (parsed.templates) {
-            Object.keys(seed.templates).forEach(tid => {
-              if (parsed.templates[tid]) {
-                if (!parsed.templates[tid].durationText && seed.templates[tid].durationText) {
-                  parsed.templates[tid].durationText = seed.templates[tid].durationText;
-                  changed = true;
-                }
-                if (!parsed.templates[tid].subtitle && seed.templates[tid].subtitle) {
-                  parsed.templates[tid].subtitle = seed.templates[tid].subtitle;
-                  changed = true;
-                }
-                if (seed.templates[tid].durationNote && !parsed.templates[tid].durationNote) {
-                  parsed.templates[tid].durationNote = seed.templates[tid].durationNote;
-                  changed = true;
-                }
-              }
-            });
-          }
-          if (changed) {
-            this.saveState(parsed);
-          }
-          this._cache = parsed;
+          this._cache = normalized;
           return this._cache;
         }
       }
@@ -501,9 +612,9 @@ const StorageService = {
       // Check if v1 exists for migration
       const v1Raw = localStorage.getItem(STORAGE_V1_KEY);
       if (v1Raw) {
-        console.log('[Storage] Migrating from v1 schema to v2...');
+        console.log('[Storage] Migrating from v1 schema to v3...');
         const v1Parsed = JSON.parse(v1Raw);
-        const migrated = migrateV1toV2(v1Parsed);
+        const migrated = migrateToV3(migrateV1toV2(v1Parsed));
         this._cache = migrated;
         await this.saveState(migrated);
         return this._cache;
@@ -531,49 +642,20 @@ const StorageService = {
       const v2Raw = localStorage.getItem(STORAGE_V2_KEY);
       if (v2Raw) {
         const parsed = JSON.parse(v2Raw);
-        if (parsed && parsed.version === 2) {
-          // Normalize logs and templates for v2.1
-          let changed = false;
-          if (parsed.logs) {
-            Object.values(parsed.logs).forEach(log => {
-              if (!log.status) {
-                log.status = log.completed ? 'done' : 'planned';
-                log.startedAt = log.startedAt || (log.completed ? log.completedAt : null);
-                log.finishedAt = log.finishedAt || (log.completed ? log.completedAt : null);
-                changed = true;
-              }
-            });
+        if (parsed && (parsed.version === 2 || parsed.version === 3)) {
+          const needsMigration = parsed.version < CURRENT_SCHEMA_VERSION;
+          const normalized = needsMigration ? migrateToV3(parsed) : parsed;
+          if (needsMigration) {
+            localStorage.setItem(STORAGE_V2_KEY, JSON.stringify(normalized));
           }
-          const seed = createSeedData();
-          if (parsed.templates) {
-            Object.keys(seed.templates).forEach(tid => {
-              if (parsed.templates[tid]) {
-                if (!parsed.templates[tid].durationText && seed.templates[tid].durationText) {
-                  parsed.templates[tid].durationText = seed.templates[tid].durationText;
-                  changed = true;
-                }
-                if (!parsed.templates[tid].subtitle && seed.templates[tid].subtitle) {
-                  parsed.templates[tid].subtitle = seed.templates[tid].subtitle;
-                  changed = true;
-                }
-                if (seed.templates[tid].durationNote && !parsed.templates[tid].durationNote) {
-                  parsed.templates[tid].durationNote = seed.templates[tid].durationNote;
-                  changed = true;
-                }
-              }
-            });
-          }
-          if (changed) {
-            this.saveState(parsed);
-          }
-          this._cache = parsed;
+          this._cache = normalized;
           return this._cache;
         }
       }
       const v1Raw = localStorage.getItem(STORAGE_V1_KEY);
       if (v1Raw) {
         const v1Parsed = JSON.parse(v1Raw);
-        const migrated = migrateV1toV2(v1Parsed);
+        const migrated = migrateToV3(migrateV1toV2(v1Parsed));
         this._cache = migrated;
         localStorage.setItem(STORAGE_V2_KEY, JSON.stringify(migrated));
         return this._cache;
@@ -688,7 +770,7 @@ const StorageService = {
     }
 
     const jsonStr = JSON.stringify(exportState, null, 2);
-    const dateStamp = now.toISOString().split('T')[0];
+    const dateStamp = toLocalDateKey(now);
     const filename = `training-backup-${dateStamp}.json`;
     const blob = new Blob([jsonStr], { type: 'application/json' });
 
@@ -738,12 +820,12 @@ const StorageService = {
       throw new Error('Invalid backup file: not a JSON object.');
     }
 
-    // Support importing v1 or v2 format
-    let validV2Data;
+    // Support importing v1, v2, or v3 format
+    let validV3Data;
     if (imported.version === 1) {
-      validV2Data = migrateV1toV2(imported);
-    } else if (imported.version === 2) {
-      validV2Data = imported;
+      validV3Data = migrateToV3(migrateV1toV2(imported));
+    } else if (imported.version === 2 || imported.version === 3) {
+      validV3Data = migrateToV3(imported);
     } else {
       throw new Error('Unsupported backup schema version.');
     }
@@ -752,19 +834,19 @@ const StorageService = {
     const now = new Date().toISOString();
 
     if (mode === 'replace') {
-      validV2Data.settings.lastBackup = now;
-      await this.saveState(validV2Data);
-      return validV2Data;
+      validV3Data.settings.lastBackup = now;
+      await this.saveState(validV3Data);
+      return validV3Data;
     } else {
       // Merge
       const merged = {
-        version: 2,
-        library: { ...current.library, ...(validV2Data.library || {}) },
-        templates: { ...current.templates, ...(validV2Data.templates || {}) },
-        logs: { ...current.logs, ...(validV2Data.logs || {}) },
-        weeks: { ...current.weeks, ...(validV2Data.weeks || {}) },
+        version: CURRENT_SCHEMA_VERSION,
+        library: { ...current.library, ...(validV3Data.library || {}) },
+        templates: { ...current.templates, ...(validV3Data.templates || {}) },
+        logs: { ...current.logs, ...(validV3Data.logs || {}) },
+        weeks: { ...current.weeks, ...(validV3Data.weeks || {}) },
         settings: {
-          theme: validV2Data.settings?.theme || current.settings?.theme || 'auto',
+          theme: validV3Data.settings?.theme || current.settings?.theme || 'auto',
           lastBackup: now,
           updatedAt: now
         }
