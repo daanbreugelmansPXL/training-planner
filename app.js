@@ -8,7 +8,7 @@
   'use strict';
 
   // Application Version
-  const APP_VERSION = '2.3c';
+  const APP_VERSION = 'v2.3b';
 
   // Day Name Constants
   const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -22,6 +22,8 @@
     todayIsoWeek: '',
     todayDayIndex: 0,
     activeTab: 'plan',      // 'plan' | 'templates' | 'progress'
+    templatesViewMode: 'sessions', // 'sessions' | 'week'
+    templatesWeekVariant: '3-day', // '3-day' | '2-day'
     activeTemplateId: null, // For template editor
     inSessionEditMode: false,
     sessionOverridesToday: {}, // Temporary "Just today" overrides: { [exerciseId]: {...} }
@@ -281,17 +283,67 @@
      Schedule & Session Resolution
      ========================================================================== */
 
+  function getDefaultPlanVariant() {
+    if (state.data && (state.data.defaultVariant === '2-day' || state.data.defaultVariant === '3-day')) {
+      return state.data.defaultVariant;
+    }
+    return '3-day';
+  }
+
+  function getWeekVariant(isoWeek) {
+    const weekEntry = state.data?.weeks?.[isoWeek];
+    if (weekEntry && (weekEntry.planVariant === '2-day' || weekEntry.planVariant === '3-day')) {
+      return weekEntry.planVariant;
+    }
+    return getDefaultPlanVariant();
+  }
+
+  function getSessionType(templateOrId) {
+    if (!templateOrId) return 'rest';
+    const tpl = typeof templateOrId === 'string'
+      ? state.data?.templates?.[templateOrId]
+      : templateOrId;
+    const id = typeof templateOrId === 'string' ? templateOrId : (tpl?.id || '');
+    if (id === 'rest' || !tpl) return 'rest';
+    const raw = tpl.type || tpl.kind || 'strength';
+    if (raw === 'rest') return 'rest';
+    if (raw === 'muay_thai' || raw === 'muay-thai') return 'muay_thai';
+    if (raw === 'mobility') return 'mobility';
+    if (raw === 'cardio' || raw === 'cardio-mobility') return 'cardio';
+    if (raw === 'other') return 'other';
+    return 'strength';
+  }
+
+  function getSessionTypeLabel(type) {
+    const map = {
+      strength: 'Strength',
+      cardio: 'Cardio',
+      mobility: 'Mobility',
+      muay_thai: 'Muay Thai',
+      other: 'Other',
+      rest: 'Rest'
+    };
+    return map[type] || 'Strength';
+  }
+
+  function isMuayThaiSession(templateOrId) {
+    return getSessionType(templateOrId) === 'muay_thai';
+  }
+
+  function getBaseScheduleArray(variant) {
+    const raw = state.data?.schedules?.[variant];
+    if (Array.isArray(raw) && raw.length === 7) {
+      return raw.map(sid => (sid && (sid === 'rest' || state.data?.templates?.[sid])) ? sid : 'rest');
+    }
+    return ['rest', 'rest', 'rest', 'rest', 'rest', 'rest', 'rest'];
+  }
+
   function getWeekSchedule(isoWeek) {
-    const weekEntry = state.data.weeks[isoWeek] || {};
-    const variant = weekEntry.planVariant || '3-day';
+    const weekEntry = state.data?.weeks?.[isoWeek] || {};
+    const variant = getWeekVariant(isoWeek);
+    const schedule = [...getBaseScheduleArray(variant)];
 
-    // Base schedule from PLAN_DATA
-    const basePlan = window.PLAN_DATA?.weeklyPlans?.[variant === '2-day' ? '2-day-fallback' : '3-day-plan'];
-    const schedule = basePlan ? [...basePlan.schedule] : [
-      'muay-thai-1', 'strength-a', 'muay-thai-2', 'strength-b', 'rest', 'strength-c', 'aerobic-base-mobility'
-    ];
-
-    // Apply rescheduled moves
+    // Apply per-week rescheduled moves
     if (weekEntry.moves) {
       const dayMap = {};
       schedule.forEach((sessId, idx) => { dayMap[idx] = sessId; });
@@ -299,12 +351,13 @@
       Object.keys(weekEntry.moves).forEach(sessId => {
         const targetDay = weekEntry.moves[sessId];
         if (targetDay >= 0 && targetDay < 7) {
-          dayMap[targetDay] = sessId;
+          dayMap[targetDay] = (sessId === 'rest' || state.data?.templates?.[sessId]) ? sessId : 'rest';
         }
       });
 
       for (let i = 0; i < 7; i++) {
-        schedule[i] = dayMap[i] || 'rest';
+        const sid = dayMap[i];
+        schedule[i] = (sid && (sid === 'rest' || state.data?.templates?.[sid])) ? sid : 'rest';
       }
     }
 
@@ -323,7 +376,50 @@
   function isRestSessionId(sessionId) {
     if (!sessionId || sessionId === 'rest') return true;
     const tpl = state.data?.templates?.[sessionId];
-    return !!(tpl && (tpl.kind === 'rest' || tpl.type === 'rest'));
+    if (!tpl) return true;
+    return getSessionType(tpl) === 'rest';
+  }
+
+  function formatDrillItemText(item) {
+    if (!item) return '';
+    if (typeof item === 'string') return item;
+    let label = item.name || item.exercise || '';
+    const suffixParts = [];
+    if (item.durationSec) {
+      const sec = Number(item.durationSec);
+      const durStr = (sec >= 60 && sec % 60 === 0) ? `${sec / 60} min` : `${sec}s`;
+      suffixParts.push(item.perSide ? `${durStr}/side` : durStr);
+    } else if (item.reps) {
+      suffixParts.push(item.perSide ? `×${item.reps}/side` : `×${item.reps}`);
+    } else if (item.perSide) {
+      suffixParts.push('/side');
+    }
+    return suffixParts.length > 0 ? `${label} · ${suffixParts.join(' ')}` : label;
+  }
+
+  function formatExerciseRepsPart(item) {
+    if (!item) return '8–12';
+    let repStr = '';
+    if (item.targetLabel) {
+      repStr = item.targetLabel;
+    } else if (item.repMin !== undefined && item.repMax !== undefined && item.repMin !== null && item.repMax !== null) {
+      repStr = (Number(item.repMin) === Number(item.repMax))
+        ? `${item.repMin}`
+        : `${item.repMin}–${item.repMax}`;
+    } else {
+      repStr = item.repRange || '8–12';
+    }
+    if (item.perSide && !repStr.includes('/side')) {
+      repStr += '/side';
+    }
+    return repStr;
+  }
+
+  function formatExerciseSummaryLine(item) {
+    const sets = item.sets || 3;
+    const repsPart = formatExerciseRepsPart(item);
+    const restPart = formatRestTime(item.restSec !== undefined && item.restSec !== null ? item.restSec : 90);
+    return `${sets} × ${repsPart} · ${restPart}`;
   }
 
   function hasLoggedSets(log) {
@@ -408,8 +504,7 @@
     if (labelWeek) labelWeek.textContent = `Week ${weekNumber}`;
 
     // Update 3-Day vs 2-Day toggle buttons
-    const weekEntry = state.data.weeks[state.currentIsoWeek] || {};
-    const variant = weekEntry.planVariant || '3-day';
+    const variant = getWeekVariant(state.currentIsoWeek);
     const btn3Day = document.getElementById('btn-variant-3day');
     const btn2Day = document.getElementById('btn-variant-2day');
     if (btn3Day && btn2Day) {
@@ -499,39 +594,49 @@
     if (!container) return;
 
     const schedule = getWeekSchedule(state.currentIsoWeek);
-    const sessionId = schedule[state.selectedDayIndex];
+    const rawSessionId = schedule[state.selectedDayIndex] || 'rest';
+    const sessionExists = (rawSessionId === 'rest') || !!state.data.templates[rawSessionId];
+    const sessionId = sessionExists ? rawSessionId : 'rest';
     const log = getOrCreateLog(state.currentIsoWeek, state.selectedDayIndex, sessionId);
 
     // Check if session has started
-    const hasStarted = (log.exercises && log.exercises.length > 0) || isLogDone(log) || log.status === 'in_progress';
+    const hasStarted = (log.exercises && log.exercises.length > 0 && hasLogActivity(log)) || isLogDone(log) || log.status === 'in_progress';
 
     // Get session model: from snapshot if started, otherwise live template
     let template = null;
-    if (hasStarted && log.templateSnapshot) {
+    if (hasStarted && log.templateSnapshot && log.templateSnapshot.id) {
       template = log.templateSnapshot;
     } else {
-      template = state.data.templates[sessionId] || {
-        id: sessionId,
-        name: sessionId,
-        durationDisplay: '60 min',
+      template = state.data.templates[sessionId] || state.data.templates['rest'] || {
+        id: 'rest',
+        type: 'rest',
+        kind: 'rest',
+        title: 'Rest',
+        name: 'Rest',
+        shortTitle: 'Rest',
+        durationDisplay: '',
         main: [],
         warmup: [],
         cooldown: []
       };
+      // Keep snapshot fresh for not-yet-started sessions
+      log.templateSnapshot = JSON.parse(JSON.stringify(template));
     }
 
-    // Apply any in-session "Just today" overrides
+    const sessType = getSessionType(template);
+
+    // Apply any in-session "Just today" overrides (strength)
     const effectiveMain = (template.main || []).filter(item => {
-      const ov = state.sessionOverridesToday[item.exerciseId];
+      const ov = item.exerciseId ? state.sessionOverridesToday[item.exerciseId] : null;
       return !(ov && ov.removed);
     }).map(item => {
-      const ov = state.sessionOverridesToday[item.exerciseId];
+      const ov = item.exerciseId ? state.sessionOverridesToday[item.exerciseId] : null;
       if (!ov) return item;
       return { ...item, ...ov };
     });
 
-    // Populate log exercises list if empty
-    if (!log.exercises || log.exercises.length === 0) {
+    // Populate log exercises list for strength sessions if empty or not yet started
+    if (sessType === 'strength' && (!log.exercises || log.exercises.length === 0 || !hasStarted)) {
       log.exercises = effectiveMain.map(item => {
         const lib = state.data.library[item.exerciseId] || {};
         const lastKg = lib.lastWeightKg || null;
@@ -542,7 +647,7 @@
         }
         return {
           exerciseId: item.exerciseId,
-          name: item.name || lib.name || item.exerciseId,
+          name: item.name || item.exercise || lib.name || item.exerciseId,
           weightKg: lastKg,
           sets,
           note: ''
@@ -556,26 +661,47 @@
     }
 
     // Header HTML
-    const title = template.shortTitle || template.name || sessionId;
+    const title = template.title || template.shortTitle || template.name || sessionId;
     const subtitle = template.subtitle || '';
     const durationDisplay = template.durationText || template.durationDisplay || (template.durationMin ? `${template.durationMin} min` : '');
+    const infoNote = template.infoNote !== undefined ? template.infoNote : '';
     const durationNote = template.durationNote || '';
     const goal = template.goal || '';
     const when = template.when || '';
+    const hasInfo = !!(infoNote || goal || when || durationNote);
     const status = log.status || (isLogDone(log) ? 'done' : 'planned');
     const isInProgress = (status === 'in_progress');
     const isDone = isLogDone(log);
+    const isLockedMove = isMuayThaiSession(template) || sessType === 'rest' || isDone;
+
+    let subtitleLineText = '';
+    if (subtitle && durationDisplay && subtitle !== durationDisplay) {
+      subtitleLineText = `${subtitle} · ${durationDisplay}`;
+    } else {
+      subtitleLineText = subtitle || durationDisplay || '';
+    }
+
+    let infoHtml = '';
+    if (infoNote) {
+      infoHtml = `<p>${infoNote}</p>`;
+    } else {
+      infoHtml = `
+        ${goal ? `<p><strong>Goal:</strong> ${goal}</p>` : ''}
+        ${when ? `<p style="margin-top: 4px;"><strong>Timing:</strong> ${when}</p>` : ''}
+        ${durationNote ? `<p style="margin-top: 4px;"><strong>Duration note:</strong> ${durationNote}</p>` : ''}
+      `;
+    }
 
     container.innerHTML = `
       <div class="session-header">
         <div class="session-header-block">
           <h1 class="session-main-name">${title}</h1>
-          <div class="session-subtitle-line">${subtitle ? `${subtitle} · ` : ''}${durationDisplay}</div>
+          ${subtitleLineText ? `<div class="session-subtitle-line">${subtitleLineText}</div>` : ''}
         </div>
 
         <div class="session-actions-row">
           <div class="session-action-group">
-            ${goal || when || durationNote ? `
+            ${hasInfo ? `
               <span id="btn-toggle-info" class="info-row-toggle">
                 <span>Info</span>
                 <span class="chevron-sm">▾</span>
@@ -585,21 +711,21 @@
 
           <div class="session-action-group">
             ${isInProgress ? `<span id="session-elapsed-timer" class="elapsed-timer-badge">⏱ 00:00</span>` : ''}
-            ${sessionId !== 'muay-thai-1' && sessionId !== 'muay-thai-2' && !isDone ? `
+            ${!isLockedMove ? `
               <button id="btn-session-move" class="btn-action-text">Move</button>
             ` : ''}
-            ${template.kind === 'strength' ? `
+            ${sessType === 'strength' ? `
               <button id="btn-session-edit" class="btn-action-text ${state.inSessionEditMode ? 'active' : ''}">${state.inSessionEditMode ? '<span class="edit-dot">●</span> Editing' : 'Edit'}</button>
             ` : ''}
-            <button id="btn-session-more" class="btn-session-more" title="More options">⋯</button>
+            ${sessType !== 'rest' ? `
+              <button id="btn-session-more" class="btn-session-more" title="More options">⋯</button>
+            ` : ''}
           </div>
         </div>
 
-        ${goal || when || durationNote ? `
+        ${hasInfo ? `
           <div id="session-info-content" class="info-row-content ${state.uiOpen[sessionId]?.info ? 'open' : ''}">
-            ${goal ? `<p><strong>Goal:</strong> ${goal}</p>` : ''}
-            ${when ? `<p style="margin-top: 4px;"><strong>Timing:</strong> ${when}</p>` : ''}
-            ${durationNote ? `<p style="margin-top: 4px;"><strong>Duration note:</strong> ${durationNote}</p>` : ''}
+            ${infoHtml}
           </div>
         ` : ''}
       </div>
@@ -652,13 +778,13 @@
       });
     }
 
-    // Render Body according to kind
+    // Render Body according to session type
     const startSlot = document.getElementById('session-start-slot');
     const bodyEl = document.getElementById('session-body');
     const completeSlot = document.getElementById('session-complete-slot');
 
     // Add small "Start workout" control at top if planned and strength or cardio
-    const isStrengthOrCardio = (template.kind === 'strength' || template.kind === 'cardio-mobility' || template.kind === 'cardio');
+    const isStrengthOrCardio = (sessType === 'strength' || sessType === 'cardio');
     if (startSlot && isStrengthOrCardio && status === 'planned') {
       startSlot.innerHTML = `<div class="session-start-wrap"><button id="btn-start-workout" class="btn-start-workout">Start workout</button></div>`;
       startSlot.querySelector('#btn-start-workout').addEventListener('click', () => {
@@ -666,18 +792,20 @@
       });
     }
 
-    if (template.kind === 'muay-thai' || template.kind === 'muay_thai') {
-      renderMuayThaiSession(bodyEl, sessionId, log);
-    } else if (template.kind === 'cardio-mobility' || template.kind === 'cardio' || template.kind === 'mobility') {
+    if (sessType === 'muay_thai') {
+      renderMuayThaiSession(bodyEl, template, log);
+    } else if (sessType === 'cardio') {
       renderCardioSession(bodyEl, template, log);
-    } else if (template.kind === 'rest') {
+    } else if (sessType === 'mobility' || sessType === 'other') {
+      renderChecklistSession(bodyEl, template, log);
+    } else if (sessType === 'rest') {
       renderRestSession(bodyEl, log);
     } else {
       renderStrengthSession(bodyEl, template, log, effectiveMain);
     }
 
     // Single shared in-flow completion control at the very end of the session content
-    if (completeSlot && template.kind !== 'rest') {
+    if (completeSlot && sessType !== 'rest') {
       renderSessionCompletionFooter(completeSlot, log, template);
     }
   }
@@ -985,11 +1113,16 @@
      Muay Thai Session View
      ========================================================================== */
 
-  function renderMuayThaiSession(container, sessionId, log) {
+  function renderMuayThaiSession(container, templateOrId, log) {
+    const tpl = (typeof templateOrId === 'object' && templateOrId) ? templateOrId : (state.data.templates[templateOrId] || {});
+    const startTime = tpl.muayThai?.startTime || '20:00';
+    const durMin = tpl.muayThai?.durationMin || 90;
+    const desc = tpl.infoNote || `Club technical session (${startTime} · ${durMin} min). High intensity sparring and clinch work.`;
+
     container.innerHTML = `
       <div style="display: flex; flex-direction: column; gap: var(--space-4);">
         <p style="font-size: 14px; color: var(--text-muted);">
-          Club technical session (Mon/Wed 20:00–21:30). High intensity sparring and clinch work.
+          ${desc}
         </p>
 
         <div style="display: flex; align-items: center; justify-content: space-between;">
@@ -1030,17 +1163,26 @@
      ========================================================================== */
 
   function renderCardioSession(container, template, log) {
-    const variant = log.variant || template.cardio?.variant || 'run-7km';
+    const defaultVar = template.cardio?.variant || 'run';
+    const variant = log.variant || defaultVar;
+    const defaultDur = template.cardio?.durationMin || 40;
+    const defaultDist = template.cardio?.distanceKm !== undefined && template.cardio?.distanceKm !== null ? template.cardio.distanceKm : '';
+    const mainItems = template.main || [];
+
+    const variantChoices = [
+      { id: 'run', label: defaultDist ? `Run (${defaultDist} km)` : 'Run' },
+      { id: 'cross-trainer', label: 'Cross trainer' },
+      { id: 'home-trainer', label: 'Bike / trainer' },
+      { id: 'bag-intervals', label: 'Bag intervals' }
+    ];
+    if (!variantChoices.some(v => v.id === variant)) {
+      variantChoices.unshift({ id: variant, label: variant });
+    }
 
     container.innerHTML = `
       <div style="display: flex; flex-direction: column; gap: var(--space-4);">
         <div style="display: flex; gap: var(--space-2); flex-wrap: wrap;">
-          ${[
-            { id: 'run-7km', label: 'Run 7.5km' },
-            { id: 'cross-trainer', label: 'Cross trainer' },
-            { id: 'home-trainer', label: 'Home trainer' },
-            { id: 'bag-intervals', label: 'Bag intervals' }
-          ].map(v => `
+          ${variantChoices.map(v => `
             <button class="btn-action-text btn-cardio-var ${variant === v.id ? 'active' : ''}" data-variant="${v.id}">${v.label}</button>
           `).join('')}
         </div>
@@ -1048,11 +1190,11 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--space-2);">
           <div>
             <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">Duration (min)</span>
-            <input type="number" id="cardio-duration" class="set-reps-input" value="${log.duration || 40}">
+            <input type="number" id="cardio-duration" class="set-reps-input" value="${log.duration !== null && log.duration !== undefined ? log.duration : defaultDur}">
           </div>
           <div>
             <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">Distance (km)</span>
-            <input type="text" id="cardio-distance" class="set-reps-input" value="${log.distance || ''}">
+            <input type="text" id="cardio-distance" class="set-reps-input" value="${log.distance !== null && log.distance !== undefined ? log.distance : defaultDist}">
           </div>
           <div>
             <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">Avg HR</span>
@@ -1060,26 +1202,27 @@
           </div>
         </div>
 
-        <!-- Mobility Checklist -->
-        <div class="collapsible-row open" style="margin-top: var(--space-2);">
-          <div class="collapsible-row-header">
-            <span>Mobility Routine (15–20 min)</span>
-            <svg class="chevron-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
-          </div>
-          <div class="collapsible-row-body">
-            ${(template.main || []).map((m, idx) => {
-              const checked = log.miniMobilityDone && log.miniMobilityDone[idx];
-              return `
-                <div class="check-item ${checked ? 'done' : ''}" data-mobility-idx="${idx}">
-                  <div class="check-square">
-                    ${checked ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+        ${mainItems.length > 0 ? `
+          <div class="collapsible-row open" style="margin-top: var(--space-2);">
+            <div class="collapsible-row-header">
+              <span>Checklist (${mainItems.length})</span>
+              <svg class="chevron-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+            </div>
+            <div class="collapsible-row-body">
+              ${mainItems.map((m, idx) => {
+                const checked = log.miniMobilityDone && log.miniMobilityDone[idx];
+                return `
+                  <div class="check-item ${checked ? 'done' : ''}" data-mobility-idx="${idx}">
+                    <div class="check-square">
+                      ${checked ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+                    </div>
+                    <span>${formatDrillItemText(m)}</span>
                   </div>
-                  <span>${m.name}</span>
-                </div>
-              `;
-            }).join('')}
+                `;
+              }).join('')}
+            </div>
           </div>
-        </div>
+        ` : ''}
 
         <input type="text" id="input-session-note" class="input-exercise-note" placeholder="Session note..." value="${log.sessionNote || ''}">
       </div>
@@ -1120,6 +1263,79 @@
         renderDayStrip();
       });
     });
+
+    const noteInp = document.getElementById('input-session-note');
+    if (noteInp) {
+      noteInp.addEventListener('input', () => {
+        log.sessionNote = noteInp.value;
+        saveState();
+      });
+    }
+  }
+
+  /* ==========================================================================
+     Mobility & Other Checklist Session View
+     ========================================================================== */
+
+  function renderChecklistSession(container, template, log) {
+    const warmupItems = template.warmup || [];
+    const mainItems = template.main || [];
+    const cooldownItems = template.cooldown || [];
+
+    const renderGroup = (title, items, doneArrKey, attrName) => {
+      if (!items || items.length === 0) return '';
+      const doneArr = log[doneArrKey] || [];
+      return `
+        <div class="collapsible-row open">
+          <div class="collapsible-row-header">
+            <span>${title}</span>
+          </div>
+          <div class="collapsible-row-body">
+            ${items.map((m, idx) => {
+              const checked = !!doneArr[idx];
+              return `
+                <div class="check-item ${checked ? 'done' : ''}" data-${attrName}="${idx}">
+                  <div class="check-square">
+                    ${checked ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+                  </div>
+                  <span>${formatDrillItemText(m)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    container.innerHTML = `
+      <div style="display: flex; flex-direction: column; gap: var(--space-3);">
+        ${renderGroup('Warm-up', warmupItems, 'warmupDone', 'chk-warmup')}
+        ${renderGroup(template.title || 'Routine', mainItems, 'miniMobilityDone', 'chk-main')}
+        ${renderGroup('Cooldown', cooldownItems, 'cooldownDone', 'chk-cooldown')}
+        <input type="text" id="input-session-note" class="input-exercise-note" placeholder="Session note..." value="${log.sessionNote || ''}">
+      </div>
+    `;
+
+    const bindGroup = (attrName, camelKey, doneArrKey) => {
+      container.querySelectorAll(`[data-${attrName}]`).forEach(el => {
+        el.addEventListener('click', () => {
+          unlockAudioContext();
+          const idx = parseInt(el.dataset[camelKey], 10);
+          if (!log[doneArrKey]) log[doneArrKey] = [];
+          log[doneArrKey][idx] = !log[doneArrKey][idx];
+          const isDone = log[doneArrKey][idx];
+          el.classList.toggle('done', isDone);
+          const sq = el.querySelector('.check-square');
+          if (sq) sq.innerHTML = isDone ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : '';
+          saveState();
+          renderDayStrip();
+        });
+      });
+    };
+
+    bindGroup('chk-warmup', 'chkWarmup', 'warmupDone');
+    bindGroup('chk-main', 'chkMain', 'miniMobilityDone');
+    bindGroup('chk-cooldown', 'chkCooldown', 'cooldownDone');
 
     const noteInp = document.getElementById('input-session-note');
     if (noteInp) {
@@ -1178,7 +1394,7 @@
                 <div class="check-square">
                   ${checked ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
                 </div>
-                <span>${item.name}</span>
+                <span>${formatDrillItemText(item)}</span>
               </div>
             `;
           }).join('')}
@@ -1201,8 +1417,17 @@
       const weightVal = exLog.weightKg !== null && exLog.weightKg !== undefined ? exLog.weightKg : (lib.lastWeightKg || '');
       const sets = exLog.sets || [];
 
-      // Alternatives
-      const alts = (lib.alternatives || []).map(altId => state.data.library[altId]).filter(Boolean);
+      // Tip & Alternatives (item-level or library-level)
+      const tipText = item.tip !== undefined && item.tip !== '' ? item.tip : (lib.tip || '');
+      const rawAltIdsOrNames = Array.isArray(item.alternatives) && item.alternatives.length > 0
+        ? item.alternatives
+        : (lib.alternatives || []);
+      const alts = rawAltIdsOrNames.map(altRef => {
+        if (state.data.library[altRef]) return state.data.library[altRef];
+        const byName = Object.values(state.data.library).find(l => l.name && l.name.toLowerCase() === String(altRef).toLowerCase());
+        if (byName) return byName;
+        return { id: String(altRef), name: String(altRef) };
+      }).filter(Boolean);
 
       // Pinned note
       const pinnedNote = lib.pinnedNote || '';
@@ -1213,10 +1438,10 @@
           <!-- Header line -->
           <div class="exercise-header-line">
             <div class="exercise-title-group">
-              <span class="exercise-name">${item.name || lib.name || exId}</span>
+              <span class="exercise-name">${item.name || item.exercise || lib.name || exId}</span>
               <button class="btn-info-pop ${isDrawerOpen ? 'active' : ''}" data-drawer-toggle="${exId}" title="Coaching cue & alternatives">i</button>
             </div>
-            <span class="exercise-target">${item.sets || 3} × ${item.targetLabel || item.repRange || '8–12'} · ${formatRestTime(item.restSec || 90)}</span>
+            <span class="exercise-target">${formatExerciseSummaryLine(item)}</span>
           </div>
 
           <!-- Pinned Note (if exists) -->
@@ -1229,7 +1454,7 @@
 
           <!-- Drawer (Tip + Alternatives) -->
           <div class="exercise-drawer ${isDrawerOpen ? 'open' : ''}" id="drawer-${exId}">
-            ${lib.tip ? `<p class="exercise-tip-text">"${lib.tip}"</p>` : ''}
+            ${tipText ? `<p class="exercise-tip-text">"${tipText}"</p>` : ''}
             ${alts.length > 0 ? `
               <div class="alternatives-row">
                 <span style="font-size: 11px; text-transform: uppercase; color: var(--text-dim);">Alts:</span>
@@ -1322,7 +1547,7 @@
                 <div class="check-square">
                   ${checked ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
                 </div>
-                <span>${item.name}</span>
+                <span>${formatDrillItemText(item)}</span>
               </div>
             `;
           }).join('')}
@@ -1788,33 +2013,40 @@
   }
 
   /* ==========================================================================
-     Reschedule Engine (One-Tap Bottom Sheet, Undo Toast)
+     Reschedule Engine (One-Tap Bottom Sheet, "Just this week" Toggle, Undo Toast)
      ========================================================================== */
 
   function openRescheduleSheet(sourceSessionId) {
     const sheet = document.getElementById('sheet-reschedule');
     const list = document.getElementById('reschedule-days-list');
+    const chkThisWeek = document.getElementById('chk-reschedule-this-week');
     if (!sheet || !list) return;
+
+    if (chkThisWeek) chkThisWeek.checked = true;
 
     const schedule = getWeekSchedule(state.currentIsoWeek);
     const weekDates = getWeekDates(state.currentIsoWeek);
 
     list.innerHTML = schedule.map((sessId, dayIdx) => {
       const isCurrent = (dayIdx === state.selectedDayIndex);
-      const isMuayThai = (sessId === 'muay-thai-1' || sessId === 'muay-thai-2');
-      const occupantTemplate = state.data.templates[sessId] || { name: 'Rest' };
+      const isMuayThai = isMuayThaiSession(sessId);
+      const occupantTemplate = state.data.templates[sessId] || { title: 'Rest', name: 'Rest' };
       const date = weekDates[dayIdx];
+      const occTitle = occupantTemplate.title || occupantTemplate.shortTitle || occupantTemplate.name || 'Rest';
 
-      // Subtle red dot if heavy session is adjacent to Muay Thai
-      const isAdjacentToMT = (dayIdx === 1 || dayIdx === 3);
+      // Check if day is adjacent to any Muay Thai day in current schedule
+      const prevIsMT = dayIdx > 0 && isMuayThaiSession(schedule[dayIdx - 1]);
+      const nextIsMT = dayIdx < 6 && isMuayThaiSession(schedule[dayIdx + 1]);
+      const isAdjacentToMT = prevIsMT || nextIsMT;
+      const isStrength = getSessionType(sessId) === 'strength';
 
       return `
         <div class="reschedule-day-row ${isMuayThai ? 'locked' : ''} ${isCurrent ? 'current' : ''}" data-target-day="${dayIdx}">
           <div>
             <strong>${DAY_NAMES[dayIdx]}</strong> (${date.getDate()} ${date.toLocaleString('en-US', { month: 'short' })})
-            ${isAdjacentToMT && sessId.startsWith('strength') ? '<span class="day-heavy-dot"></span>' : ''}
+            ${isAdjacentToMT && isStrength ? '<span class="day-heavy-dot"></span>' : ''}
           </div>
-          <span style="font-size: 13px; color: var(--text-muted);">${occupantTemplate.shortTitle || occupantTemplate.name}</span>
+          <span style="font-size: 13px; color: var(--text-muted);">${occTitle}</span>
         </div>
       `;
     }).join('');
@@ -1833,36 +2065,66 @@
 
         const sourceDay = state.selectedDayIndex;
         const targetSessionId = schedule[targetDay];
+        const justThisWeek = chkThisWeek ? chkThisWeek.checked : true;
+        const variant = getWeekVariant(state.currentIsoWeek);
 
-        // Perform swap
-        if (!state.data.weeks[state.currentIsoWeek]) {
-          state.data.weeks[state.currentIsoWeek] = {
-            id: state.currentIsoWeek,
-            planVariant: '3-day',
-            moves: {}
-          };
-        }
-        const moves = state.data.weeks[state.currentIsoWeek].moves || {};
-        const prevSourceMove = moves[sourceSessionId];
-        const prevTargetMove = moves[targetSessionId];
+        if (justThisWeek) {
+          // Per-week override move
+          if (!state.data.weeks[state.currentIsoWeek]) {
+            state.data.weeks[state.currentIsoWeek] = {
+              id: state.currentIsoWeek,
+              planVariant: variant,
+              moves: {}
+            };
+          }
+          const moves = state.data.weeks[state.currentIsoWeek].moves || {};
+          const prevMovesSnapshot = JSON.parse(JSON.stringify(moves));
 
-        moves[sourceSessionId] = targetDay;
-        moves[targetSessionId] = sourceDay;
-        state.data.weeks[state.currentIsoWeek].moves = moves;
+          moves[sourceSessionId] = targetDay;
+          moves[targetSessionId] = sourceDay;
+          state.data.weeks[state.currentIsoWeek].moves = moves;
 
-        closeRescheduleSheet();
-        saveState();
-
-        selectDay(targetDay);
-
-        // Show Undo toast
-        showToast(`Moved to ${DAY_NAMES[targetDay]}`, () => {
-          // Undo swap
-          if (prevSourceMove !== undefined) moves[sourceSessionId] = prevSourceMove; else delete moves[sourceSessionId];
-          if (prevTargetMove !== undefined) moves[targetSessionId] = prevTargetMove; else delete moves[targetSessionId];
+          closeRescheduleSheet();
           saveState();
-          selectDay(sourceDay);
-        });
+          selectDay(targetDay);
+
+          showToast(`Moved to ${DAY_NAMES[targetDay]} (this week)`, () => {
+            state.data.weeks[state.currentIsoWeek].moves = prevMovesSnapshot;
+            saveState();
+            selectDay(sourceDay);
+          });
+        } else {
+          // Permanent swap in schedules[variant]
+          if (!state.data.schedules) {
+            state.data.schedules = { '3-day': [...schedule], '2-day': [...schedule] };
+          }
+          const baseArr = getBaseScheduleArray(variant);
+          const prevScheduleSnapshot = [...baseArr];
+          const weekEntry = state.data.weeks[state.currentIsoWeek];
+          const prevMovesSnapshot = weekEntry?.moves ? JSON.parse(JSON.stringify(weekEntry.moves)) : null;
+
+          baseArr[sourceDay] = targetSessionId;
+          baseArr[targetDay] = sourceSessionId;
+          state.data.schedules[variant] = baseArr;
+
+          if (weekEntry && weekEntry.moves) {
+            delete weekEntry.moves[sourceSessionId];
+            delete weekEntry.moves[targetSessionId];
+          }
+
+          closeRescheduleSheet();
+          saveState();
+          selectDay(targetDay);
+
+          showToast(`Swapped ${DAY_SHORT[sourceDay]} & ${DAY_SHORT[targetDay]} in ${variant} plan`, () => {
+            state.data.schedules[variant] = prevScheduleSnapshot;
+            if (weekEntry && prevMovesSnapshot) {
+              weekEntry.moves = prevMovesSnapshot;
+            }
+            saveState();
+            selectDay(sourceDay);
+          });
+        }
       });
     });
   }
@@ -1874,31 +2136,101 @@
   }
 
   /* ==========================================================================
-     Templates Tab & Inline Template Editor (Set once, applies everywhere)
+     Templates Tab: Sessions View, Week View & Full Session Editor
      ========================================================================== */
+
+  function formatSessionScheduledDaysText(sessionId) {
+    const s3 = getBaseScheduleArray('3-day');
+    const s2 = getBaseScheduleArray('2-day');
+    const days3 = [];
+    const days2 = [];
+    s3.forEach((id, idx) => { if (id === sessionId) days3.push(DAY_SHORT[idx]); });
+    s2.forEach((id, idx) => { if (id === sessionId) days2.push(DAY_SHORT[idx]); });
+
+    const str3 = days3.join(', ');
+    const str2 = days2.join(', ');
+    if (str3 && str2) {
+      if (str3 === str2) return str3;
+      return `${str3} · 2-day: ${str2}`;
+    }
+    if (str3) return `${str3} (3-day)`;
+    if (str2) return `2-day: ${str2}`;
+    return 'Not scheduled';
+  }
+
+  function setTemplatesViewMode(mode) {
+    state.templatesViewMode = (mode === 'week') ? 'week' : 'sessions';
+    const topBar = document.getElementById('templates-top-bar');
+    const indexView = document.getElementById('templates-index-view');
+    const weekView = document.getElementById('templates-week-view');
+    const editorView = document.getElementById('template-editor-view');
+    const btnSessions = document.getElementById('btn-tpl-mode-sessions');
+    const btnWeek = document.getElementById('btn-tpl-mode-week');
+
+    if (topBar) topBar.style.display = 'flex';
+    if (editorView) editorView.classList.remove('open');
+
+    if (btnSessions && btnWeek) {
+      btnSessions.classList.toggle('active', state.templatesViewMode === 'sessions');
+      btnSessions.setAttribute('aria-selected', state.templatesViewMode === 'sessions' ? 'true' : 'false');
+      btnWeek.classList.toggle('active', state.templatesViewMode === 'week');
+      btnWeek.setAttribute('aria-selected', state.templatesViewMode === 'week' ? 'true' : 'false');
+    }
+
+    if (state.templatesViewMode === 'week') {
+      if (indexView) indexView.style.display = 'none';
+      if (weekView) weekView.style.display = 'block';
+      renderTemplatesWeekView();
+    } else {
+      if (weekView) weekView.style.display = 'none';
+      if (indexView) indexView.style.display = 'block';
+      renderTemplatesList();
+    }
+  }
 
   function renderTemplatesList() {
     const container = document.getElementById('templates-list-container');
     if (!container) return;
 
-    document.getElementById('templates-index-view').style.display = 'block';
-    document.getElementById('template-editor-view').classList.remove('open');
+    const topBar = document.getElementById('templates-top-bar');
+    if (topBar) topBar.style.display = 'flex';
+    const weekView = document.getElementById('templates-week-view');
+    const indexView = document.getElementById('templates-index-view');
+    const editorView = document.getElementById('template-editor-view');
+    if (editorView) editorView.classList.remove('open');
 
-    // List all template records
-    const templateIds = [
-      'strength-a', 'strength-b', 'strength-c',
-      'fb-strength-1', 'fb-strength-2',
-      'aerobic-base-mobility', 'mini-mobility'
-    ];
+    if (state.templatesViewMode === 'week') {
+      if (indexView) indexView.style.display = 'none';
+      if (weekView) weekView.style.display = 'block';
+      renderTemplatesWeekView();
+      return;
+    }
 
-    container.innerHTML = templateIds.map(id => {
-      const t = state.data.templates[id];
-      if (!t) return '';
-      const count = (t.main || []).length;
+    if (weekView) weekView.style.display = 'none';
+    if (indexView) indexView.style.display = 'block';
+
+    const allTemplates = Object.values(state.data.templates || {}).filter(t => t && t.id !== 'rest' && getSessionType(t) !== 'rest');
+    const typeOrder = { strength: 1, muay_thai: 2, cardio: 3, mobility: 4, other: 5 };
+    allTemplates.sort((a, b) => {
+      const ta = typeOrder[getSessionType(a)] || 9;
+      const tb = typeOrder[getSessionType(b)] || 9;
+      if (ta !== tb) return ta - tb;
+      return String(a.title || a.name || a.id).localeCompare(String(b.title || b.name || b.id));
+    });
+
+    container.innerHTML = allTemplates.map(t => {
+      const id = t.id;
+      const type = getSessionType(t);
+      const typeLabel = getSessionTypeLabel(type);
+      const daysText = formatSessionScheduledDaysText(id);
+      const title = t.title || t.shortTitle || t.name || id;
       return `
         <div class="template-row-item" data-template-id="${id}">
-          <span class="template-item-title">${t.shortTitle || t.name}</span>
-          <span class="template-item-meta">${count} items ›</span>
+          <div class="template-row-main">
+            <span class="template-item-title">${title}</span>
+            <span class="template-item-sub">${typeLabel} · ${daysText}</span>
+          </div>
+          <span class="template-item-meta">›</span>
         </div>
       `;
     }).join('');
@@ -1911,17 +2243,336 @@
     });
   }
 
+  function renderTemplatesWeekView() {
+    const listEl = document.getElementById('templates-week-list');
+    if (!listEl) return;
+
+    const variant = state.templatesWeekVariant || '3-day';
+    const btn3 = document.getElementById('btn-tpl-week-3day');
+    const btn2 = document.getElementById('btn-tpl-week-2day');
+    if (btn3 && btn2) {
+      btn3.classList.toggle('active', variant === '3-day');
+      btn3.setAttribute('aria-checked', variant === '3-day' ? 'true' : 'false');
+      btn2.classList.toggle('active', variant === '2-day');
+      btn2.setAttribute('aria-checked', variant === '2-day' ? 'true' : 'false');
+    }
+
+    const sched = getBaseScheduleArray(variant);
+    listEl.innerHTML = DAY_NAMES.map((dayName, dayIdx) => {
+      const sessId = sched[dayIdx] || 'rest';
+      const tpl = state.data.templates[sessId];
+      const sessTitle = (sessId === 'rest' || !tpl) ? 'Rest' : (tpl.title || tpl.shortTitle || tpl.name || sessId);
+      const typeLabel = (sessId === 'rest' || !tpl) ? 'Rest' : getSessionTypeLabel(getSessionType(tpl));
+      return `
+        <div class="template-row-item" data-week-day-idx="${dayIdx}">
+          <div class="template-row-main">
+            <span class="template-item-title">${dayName}</span>
+            <span class="template-item-sub">${sessTitle} · ${typeLabel}</span>
+          </div>
+          <span class="template-item-meta">${sessTitle} ›</span>
+        </div>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('[data-week-day-idx]').forEach(row => {
+      row.addEventListener('click', () => {
+        unlockAudioContext();
+        const dayIdx = parseInt(row.dataset.weekDayIdx, 10);
+        openPickDaySessionSheet(variant, dayIdx);
+      });
+    });
+  }
+
+  function openPickDaySessionSheet(variant, dayIdx) {
+    const sheet = document.getElementById('sheet-pick-day-session');
+    const titleEl = document.getElementById('pick-day-session-title');
+    const listEl = document.getElementById('pick-day-session-list');
+    const btnClose = document.getElementById('btn-close-pick-day-session');
+    if (!sheet || !listEl) return;
+
+    const sched = getBaseScheduleArray(variant);
+    const currentId = sched[dayIdx] || 'rest';
+    if (titleEl) titleEl.textContent = `${DAY_NAMES[dayIdx]} (${variant})`;
+
+    const groups = [
+      { type: 'strength', label: 'Strength' },
+      { type: 'muay_thai', label: 'Muay Thai' },
+      { type: 'cardio', label: 'Cardio' },
+      { type: 'mobility', label: 'Mobility' },
+      { type: 'other', label: 'Other' }
+    ];
+
+    let html = '';
+    groups.forEach(g => {
+      const matching = Object.values(state.data.templates || {}).filter(t => t && t.id !== 'rest' && getSessionType(t) === g.type);
+      if (matching.length === 0) return;
+      html += `<div class="pick-group-label">${g.label}</div>`;
+      matching.forEach(t => {
+        const tTitle = t.title || t.shortTitle || t.name || t.id;
+        const isCurrent = (t.id === currentId);
+        html += `
+          <div class="pick-session-row ${isCurrent ? 'active' : ''}" data-pick-session-id="${t.id}">
+            <strong>${tTitle}</strong>
+            <span style="font-size: 12px; color: var(--text-muted);">${t.subtitle || g.label}${isCurrent ? ' ✓' : ''}</span>
+          </div>
+        `;
+      });
+    });
+
+    html += `<div class="pick-group-label">Recovery</div>`;
+    html += `
+      <div class="pick-session-row ${currentId === 'rest' ? 'active' : ''}" data-pick-session-id="rest">
+        <strong>Rest</strong>
+        <span style="font-size: 12px; color: var(--text-muted);">Rest day${currentId === 'rest' ? ' ✓' : ''}</span>
+      </div>
+    `;
+
+    listEl.innerHTML = html;
+    sheet.classList.add('open');
+    document.body.style.overflow = 'hidden';
+
+    const close = () => {
+      sheet.classList.remove('open');
+      document.body.style.overflow = '';
+    };
+    if (btnClose) btnClose.onclick = close;
+    sheet.onclick = (e) => { if (e.target === sheet) close(); };
+
+    listEl.querySelectorAll('[data-pick-session-id]').forEach(row => {
+      row.addEventListener('click', () => {
+        const chosenId = row.dataset.pickSessionId;
+        if (!state.data.schedules) state.data.schedules = { '3-day': getBaseScheduleArray('3-day'), '2-day': getBaseScheduleArray('2-day') };
+        const arr = getBaseScheduleArray(variant);
+        arr[dayIdx] = chosenId;
+        state.data.schedules[variant] = arr;
+        saveState();
+        close();
+        renderTemplatesWeekView();
+        renderDayStrip();
+        renderSessionView();
+      });
+    });
+  }
+
+  function assignSessionDayInSchedule(sessionId, variant, newDayValue) {
+    if (!state.data.schedules) {
+      state.data.schedules = {
+        '3-day': getBaseScheduleArray('3-day'),
+        '2-day': getBaseScheduleArray('2-day')
+      };
+    }
+    const arr = getBaseScheduleArray(variant);
+    const prevSnapshot = [...arr];
+    const currentDayIdx = arr.indexOf(sessionId);
+
+    if (newDayValue === '' || newDayValue === 'none') {
+      if (currentDayIdx !== -1) {
+        arr[currentDayIdx] = 'rest';
+        state.data.schedules[variant] = arr;
+        saveTemplateState();
+        renderDayStrip();
+        renderSessionView();
+        showToast(`Unscheduled from ${variant} plan`, () => {
+          state.data.schedules[variant] = prevSnapshot;
+          saveTemplateState();
+          if (state.activeTemplateId === sessionId) populateEditorDaySelects(sessionId);
+          renderDayStrip();
+          renderSessionView();
+        });
+      }
+      return;
+    }
+
+    const targetDayIdx = parseInt(newDayValue, 10);
+    if (isNaN(targetDayIdx) || targetDayIdx < 0 || targetDayIdx > 6) return;
+    if (targetDayIdx === currentDayIdx) return;
+
+    const occupantId = arr[targetDayIdx] || 'rest';
+    const occupantTpl = state.data.templates[occupantId];
+    const occupantTitle = (occupantId === 'rest' || !occupantTpl)
+      ? 'Rest'
+      : (occupantTpl.title || occupantTpl.shortTitle || occupantTpl.name || occupantId);
+
+    if (currentDayIdx !== -1) {
+      // Swap occupant into this session's previous day
+      arr[currentDayIdx] = occupantId;
+    }
+    arr[targetDayIdx] = sessionId;
+    state.data.schedules[variant] = arr;
+
+    saveTemplateState();
+    renderDayStrip();
+    renderSessionView();
+
+    const msg = (occupantId !== 'rest' && currentDayIdx !== -1)
+      ? `Swapped with ${occupantTitle} (${DAY_SHORT[targetDayIdx]} ↔ ${DAY_SHORT[currentDayIdx]})`
+      : `Scheduled on ${DAY_NAMES[targetDayIdx]} (${variant})`;
+
+    showToast(msg, () => {
+      state.data.schedules[variant] = prevSnapshot;
+      saveTemplateState();
+      if (state.activeTemplateId === sessionId) populateEditorDaySelects(sessionId);
+      renderDayStrip();
+      renderSessionView();
+    });
+  }
+
+  function populateEditorDaySelects(sessionId) {
+    const sel3 = document.getElementById('editor-day-3day');
+    const sel2 = document.getElementById('editor-day-2day');
+    const buildOptions = (variant) => {
+      const arr = getBaseScheduleArray(variant);
+      const curIdx = arr.indexOf(sessionId);
+      let opts = `<option value="none" ${curIdx === -1 ? 'selected' : ''}>Not scheduled</option>`;
+      DAY_NAMES.forEach((dName, idx) => {
+        const occId = arr[idx];
+        const occTpl = state.data.templates[occId];
+        const occName = (occId === 'rest' || !occTpl) ? 'Rest' : (occTpl.title || occTpl.shortTitle || occTpl.name || occId);
+        const suffix = (occId && occId !== sessionId && occId !== 'rest') ? ` (${occName})` : '';
+        opts += `<option value="${idx}" ${curIdx === idx ? 'selected' : ''}>${dName}${suffix}</option>`;
+      });
+      return opts;
+    };
+    if (sel3) sel3.innerHTML = buildOptions('3-day');
+    if (sel2) sel2.innerHTML = buildOptions('2-day');
+  }
+
   function openTemplateEditor(templateId) {
     state.activeTemplateId = templateId;
     const template = state.data.templates[templateId];
     if (!template) return;
 
-    // Switch view
+    const topBar = document.getElementById('templates-top-bar');
+    if (topBar) topBar.style.display = 'none';
     document.getElementById('templates-index-view').style.display = 'none';
+    const weekView = document.getElementById('templates-week-view');
+    if (weekView) weekView.style.display = 'none';
+
     const editor = document.getElementById('template-editor-view');
     editor.classList.add('open');
 
-    document.getElementById('editor-template-title').textContent = template.shortTitle || template.name;
+    const title = template.title || template.shortTitle || template.name || templateId;
+    document.getElementById('editor-template-title').textContent = title;
+
+    // Populate metadata fields
+    const inpTitle = document.getElementById('editor-field-title');
+    const inpSub = document.getElementById('editor-field-subtitle');
+    const inpDur = document.getElementById('editor-field-duration');
+    const inpInfo = document.getElementById('editor-field-infonote');
+
+    if (inpTitle) {
+      inpTitle.value = title;
+      inpTitle.oninput = () => {
+        const v = inpTitle.value.trim() || 'Untitled Session';
+        template.title = v;
+        template.name = v;
+        template.shortTitle = v;
+        document.getElementById('editor-template-title').textContent = v;
+        saveTemplateState();
+      };
+    }
+    if (inpSub) {
+      inpSub.value = template.subtitle || '';
+      inpSub.oninput = () => {
+        template.subtitle = inpSub.value;
+        saveTemplateState();
+      };
+    }
+    if (inpDur) {
+      inpDur.value = template.durationText || template.durationDisplay || '';
+      inpDur.oninput = () => {
+        template.durationText = inpDur.value;
+        template.durationDisplay = inpDur.value;
+        saveTemplateState();
+      };
+    }
+    if (inpInfo) {
+      inpInfo.value = template.infoNote || '';
+      inpInfo.oninput = () => {
+        template.infoNote = inpInfo.value;
+        saveTemplateState();
+      };
+    }
+
+    populateEditorDaySelects(templateId);
+    const sel3 = document.getElementById('editor-day-3day');
+    const sel2 = document.getElementById('editor-day-2day');
+    if (sel3) {
+      sel3.onchange = () => {
+        assignSessionDayInSchedule(templateId, '3-day', sel3.value);
+        populateEditorDaySelects(templateId);
+      };
+    }
+    if (sel2) {
+      sel2.onchange = () => {
+        assignSessionDayInSchedule(templateId, '2-day', sel2.value);
+        populateEditorDaySelects(templateId);
+      };
+    }
+
+    // Type-specific fields visibility & wiring
+    const type = getSessionType(template);
+    const mtFields = document.getElementById('editor-mt-fields');
+    const cardioFields = document.getElementById('editor-cardio-fields');
+    if (mtFields) {
+      mtFields.style.display = (type === 'muay_thai') ? 'grid' : 'none';
+      if (type === 'muay_thai') {
+        if (!template.muayThai) template.muayThai = { startTime: '20:00', durationMin: 90 };
+        const mtStart = document.getElementById('editor-mt-start');
+        const mtDur = document.getElementById('editor-mt-duration');
+        if (mtStart) {
+          mtStart.value = template.muayThai.startTime || '20:00';
+          mtStart.oninput = () => {
+            template.muayThai.startTime = mtStart.value;
+            saveTemplateState();
+          };
+        }
+        if (mtDur) {
+          mtDur.value = template.muayThai.durationMin || 90;
+          mtDur.oninput = () => {
+            template.muayThai.durationMin = parseInt(mtDur.value, 10) || 90;
+            saveTemplateState();
+          };
+        }
+      }
+    }
+    if (cardioFields) {
+      cardioFields.style.display = (type === 'cardio') ? 'grid' : 'none';
+      if (type === 'cardio') {
+        if (!template.cardio) template.cardio = { variant: 'run', durationMin: 35, distanceKm: 5 };
+        const cVar = document.getElementById('editor-cardio-variant');
+        const cDur = document.getElementById('editor-cardio-duration');
+        const cDist = document.getElementById('editor-cardio-distance');
+        if (cVar) {
+          cVar.value = template.cardio.variant || 'run';
+          cVar.oninput = () => {
+            template.cardio.variant = cVar.value;
+            saveTemplateState();
+          };
+        }
+        if (cDur) {
+          cDur.value = template.cardio.durationMin || 35;
+          cDur.oninput = () => {
+            template.cardio.durationMin = parseInt(cDur.value, 10) || 35;
+            saveTemplateState();
+          };
+        }
+        if (cDist) {
+          cDist.value = template.cardio.distanceKm !== undefined && template.cardio.distanceKm !== null ? template.cardio.distanceKm : '';
+          cDist.oninput = () => {
+            const parsed = parseFloat(String(cDist.value).replace(',', '.'));
+            template.cardio.distanceKm = isNaN(parsed) ? null : parsed;
+            saveTemplateState();
+          };
+        }
+      }
+    }
+
+    // Reset button visibility (built-in sessions only)
+    const btnReset = document.getElementById('btn-reset-template');
+    if (btnReset) {
+      btnReset.style.display = StorageService.isBuiltInSession(templateId) ? 'inline-flex' : 'none';
+    }
 
     renderTemplateEditorSections();
   }
@@ -1931,11 +2582,23 @@
     const template = state.data.templates[templateId];
     if (!template) return;
 
+    const type = getSessionType(template);
+    const mainTitleEl = document.getElementById('editor-main-section-title');
+    const qMain = document.getElementById('quick-add-main');
+    if (mainTitleEl) {
+      mainTitleEl.textContent = type === 'strength' ? 'Main Exercises' : 'Main Items';
+    }
+    if (qMain) {
+      qMain.placeholder = type === 'strength'
+        ? 'Add exercise (e.g. Bench press 3x6-10 2min)...'
+        : 'Add item...';
+    }
+
     // 1. Warmup list
     const warmupEl = document.getElementById('editor-warmup-container');
     warmupEl.innerHTML = (template.warmup || []).map((w, idx) => `
       <div class="editor-row">
-        <input type="text" class="input-quick-add" value="${w.name}" data-edit-warmup-idx="${idx}" style="font-size: 13px;">
+        <input type="text" class="input-quick-add" value="${w.name || ''}" data-edit-warmup-idx="${idx}" style="font-size: 13px;">
         <div class="editor-reorder-btns">
           <button class="btn-reorder" data-reorder-warmup="${idx}" data-dir="-1">▲</button>
           <button class="btn-reorder" data-reorder-warmup="${idx}" data-dir="1">▼</button>
@@ -1944,29 +2607,36 @@
       </div>
     `).join('');
 
-    // 2. Main exercises list
+    // 2. Main exercises list (2-line compact rows for strength; editable rows for non-strength)
     const mainEl = document.getElementById('editor-main-container');
-    mainEl.innerHTML = (template.main || []).map((m, idx) => `
-      <div class="editor-row">
-        <div class="editor-row-content">
-          <input type="text" class="input-quick-add" value="${m.name}" data-edit-main-name="${idx}" style="font-weight: 700;">
-          <input type="number" class="set-reps-input" style="width: 44px; height: 32px;" value="${m.sets || 3}" data-edit-main-sets="${idx}" title="Sets">
-          <input type="text" class="set-reps-input" style="width: 60px; height: 32px;" value="${m.repRange || '8–12'}" data-edit-main-reps="${idx}" title="Reps">
-          <input type="number" class="set-reps-input" style="width: 52px; height: 32px;" value="${m.restSec || 90}" data-edit-main-rest="${idx}" step="15" title="Rest (s)">
+    if (type === 'strength') {
+      mainEl.innerHTML = (template.main || []).map((m, idx) => `
+        <div class="template-exercise-row" data-tpl-ex-idx="${idx}">
+          <div class="tpl-ex-info">
+            <span class="tpl-ex-name">${m.name || m.exercise || m.exerciseId}</span>
+            <span class="tpl-ex-summary">${formatExerciseSummaryLine(m)}</span>
+          </div>
+          <span class="tpl-ex-chevron">›</span>
         </div>
-        <div class="editor-reorder-btns">
-          <button class="btn-reorder" data-reorder-main="${idx}" data-dir="-1">▲</button>
-          <button class="btn-reorder" data-reorder-main="${idx}" data-dir="1">▼</button>
-          <button class="btn-reorder" data-delete-main="${idx}" style="color: var(--accent);">✕</button>
+      `).join('');
+    } else {
+      mainEl.innerHTML = (template.main || []).map((m, idx) => `
+        <div class="editor-row">
+          <input type="text" class="input-quick-add" value="${m.name || m.exercise || ''}" data-edit-nonstrength-main="${idx}" style="font-size: 13px;">
+          <div class="editor-reorder-btns">
+            <button class="btn-reorder" data-reorder-main="${idx}" data-dir="-1">▲</button>
+            <button class="btn-reorder" data-reorder-main="${idx}" data-dir="1">▼</button>
+            <button class="btn-reorder" data-delete-main="${idx}" style="color: var(--accent);">✕</button>
+          </div>
         </div>
-      </div>
-    `).join('');
+      `).join('');
+    }
 
     // 3. Cooldown list
     const cooldownEl = document.getElementById('editor-cooldown-container');
     cooldownEl.innerHTML = (template.cooldown || []).map((c, idx) => `
       <div class="editor-row">
-        <input type="text" class="input-quick-add" value="${c.name}" data-edit-cooldown-idx="${idx}" style="font-size: 13px;">
+        <input type="text" class="input-quick-add" value="${c.name || ''}" data-edit-cooldown-idx="${idx}" style="font-size: 13px;">
         <div class="editor-reorder-btns">
           <button class="btn-reorder" data-reorder-cooldown="${idx}" data-dir="-1">▲</button>
           <button class="btn-reorder" data-reorder-cooldown="${idx}" data-dir="1">▼</button>
@@ -2013,35 +2683,43 @@
       });
     });
 
-    // Main exercise edits
-    document.querySelectorAll('[data-edit-main-name]').forEach(inp => {
+    // Strength main exercise 2-line rows: tap opens bottom sheet, swipe-left deletes with Undo
+    document.querySelectorAll('[data-tpl-ex-idx]').forEach(row => {
+      const idx = parseInt(row.dataset.tplExIdx, 10);
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let swiped = false;
+
+      row.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length === 1) {
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+          swiped = false;
+        }
+      }, { passive: true });
+
+      row.addEventListener('touchend', (e) => {
+        if (!e.changedTouches || e.changedTouches.length === 0) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = Math.abs(e.changedTouches[0].clientY - touchStartY);
+        if (dx < -65 && dy < 40) {
+          swiped = true;
+          deleteMainExerciseWithUndo(template, idx);
+        }
+      });
+
+      row.addEventListener('click', () => {
+        if (swiped) return;
+        unlockAudioContext();
+        openTemplateExerciseSheet(template, idx);
+      });
+    });
+
+    // Non-strength main items
+    document.querySelectorAll('[data-edit-nonstrength-main]').forEach(inp => {
       inp.addEventListener('change', () => {
-        const idx = parseInt(inp.dataset.editMainName, 10);
+        const idx = parseInt(inp.dataset.editNonstrengthMain, 10);
         template.main[idx].name = inp.value;
-        saveTemplateState();
-      });
-    });
-
-    document.querySelectorAll('[data-edit-main-sets]').forEach(inp => {
-      inp.addEventListener('change', () => {
-        const idx = parseInt(inp.dataset.editMainSets, 10);
-        template.main[idx].sets = parseInt(inp.value, 10) || 3;
-        saveTemplateState();
-      });
-    });
-
-    document.querySelectorAll('[data-edit-main-reps]').forEach(inp => {
-      inp.addEventListener('change', () => {
-        const idx = parseInt(inp.dataset.editMainReps, 10);
-        template.main[idx].repRange = inp.value;
-        saveTemplateState();
-      });
-    });
-
-    document.querySelectorAll('[data-edit-main-rest]').forEach(inp => {
-      inp.addEventListener('change', () => {
-        const idx = parseInt(inp.dataset.editMainRest, 10);
-        template.main[idx].restSec = parseInt(inp.value, 10) || 90;
         saveTemplateState();
       });
     });
@@ -2060,14 +2738,7 @@
     document.querySelectorAll('[data-delete-main]').forEach(btn => {
       btn.addEventListener('click', () => {
         const idx = parseInt(btn.dataset.deleteMain, 10);
-        const removed = template.main.splice(idx, 1)[0];
-        saveTemplateState();
-        renderTemplateEditorSections();
-        showToast(`Removed "${removed.name}"`, () => {
-          template.main.splice(idx, 0, removed);
-          saveTemplateState();
-          renderTemplateEditorSections();
-        });
+        deleteMainExerciseWithUndo(template, idx);
       });
     });
 
@@ -2104,6 +2775,311 @@
         });
       });
     });
+  }
+
+  function deleteMainExerciseWithUndo(template, idx) {
+    if (!template || !template.main || idx < 0 || idx >= template.main.length) return;
+    const removed = template.main.splice(idx, 1)[0];
+    saveTemplateState();
+    renderTemplateEditorSections();
+    showToast(`Removed "${removed.name || removed.exercise || 'item'}"`, () => {
+      template.main.splice(idx, 0, removed);
+      saveTemplateState();
+      renderTemplateEditorSections();
+    }, 5000);
+  }
+
+  function openTemplateExerciseSheet(template, idx) {
+    const sheet = document.getElementById('sheet-edit-template-exercise');
+    if (!sheet || !template || !template.main || !template.main[idx]) return;
+    state.editingTemplateExerciseIdx = idx;
+    const item = template.main[idx];
+
+    const nameInp = document.getElementById('tpl-field-name');
+    const setsVal = document.getElementById('val-stepper-sets');
+    const repMinVal = document.getElementById('val-stepper-repmin');
+    const repMaxVal = document.getElementById('val-stepper-repmax');
+    const restVal = document.getElementById('val-stepper-rest');
+    const targetWrap = document.getElementById('tpl-target-label-wrap');
+    const targetInp = document.getElementById('tpl-field-target-label');
+    const numRepsWrap = document.getElementById('tpl-numeric-reps-wrap');
+
+    let sets = Number(item.sets) || 3;
+    let repMin = Number(item.repMin) || 8;
+    let repMax = Number(item.repMax) || 12;
+    let restSec = item.restSec !== undefined && item.restSec !== null ? Number(item.restSec) : 90;
+    const hasCustomTarget = !!(item.targetLabel && !item.repMin && !item.repMax);
+
+    if (nameInp) nameInp.value = item.name || item.exercise || '';
+    if (targetWrap && numRepsWrap) {
+      targetWrap.style.display = hasCustomTarget ? 'block' : 'none';
+      numRepsWrap.style.display = hasCustomTarget ? 'none' : 'block';
+    }
+    if (targetInp) targetInp.value = item.targetLabel || '';
+
+    const updateStepperLabels = () => {
+      if (setsVal) setsVal.textContent = String(sets);
+      if (repMinVal) repMinVal.textContent = String(repMin);
+      if (repMaxVal) repMaxVal.textContent = String(repMax);
+      if (restVal) restVal.textContent = formatRestTime(restSec);
+    };
+    updateStepperLabels();
+
+    const applyChanges = () => {
+      const newName = (nameInp?.value || '').trim() || item.name || 'Exercise';
+      item.name = newName;
+      item.exercise = newName;
+      if (item.exerciseId && state.data.library[item.exerciseId]) {
+        state.data.library[item.exerciseId].name = newName;
+      }
+      item.sets = sets;
+      if (hasCustomTarget && targetInp) {
+        item.targetLabel = targetInp.value.trim();
+        item.repRange = item.targetLabel;
+      } else {
+        item.repMin = repMin;
+        item.repMax = repMax;
+        item.repRange = (repMin === repMax) ? `${repMin}` : `${repMin}–${repMax}`;
+      }
+      item.restSec = restSec;
+      saveTemplateState();
+      renderTemplateEditorSections();
+    };
+
+    document.getElementById('btn-stepper-sets-sub').onclick = () => { sets = Math.max(1, sets - 1); updateStepperLabels(); applyChanges(); };
+    document.getElementById('btn-stepper-sets-add').onclick = () => { sets = Math.min(10, sets + 1); updateStepperLabels(); applyChanges(); };
+    document.getElementById('btn-stepper-repmin-sub').onclick = () => { repMin = Math.max(1, repMin - 1); if (repMax < repMin) repMax = repMin; updateStepperLabels(); applyChanges(); };
+    document.getElementById('btn-stepper-repmin-add').onclick = () => { repMin = Math.min(100, repMin + 1); if (repMax < repMin) repMax = repMin; updateStepperLabels(); applyChanges(); };
+    document.getElementById('btn-stepper-repmax-sub').onclick = () => { repMax = Math.max(repMin, repMax - 1); updateStepperLabels(); applyChanges(); };
+    document.getElementById('btn-stepper-repmax-add').onclick = () => { repMax = Math.min(100, repMax + 1); updateStepperLabels(); applyChanges(); };
+    document.getElementById('btn-stepper-rest-sub').onclick = () => { restSec = Math.max(0, restSec - 15); updateStepperLabels(); applyChanges(); };
+    document.getElementById('btn-stepper-rest-add').onclick = () => { restSec = Math.min(600, restSec + 15); updateStepperLabels(); applyChanges(); };
+
+    if (nameInp) nameInp.oninput = applyChanges;
+    if (targetInp) targetInp.oninput = applyChanges;
+
+    const close = () => {
+      sheet.classList.remove('open');
+      document.body.style.overflow = '';
+    };
+
+    document.getElementById('btn-close-tpl-exercise').onclick = close;
+    document.getElementById('btn-save-tpl-exercise').onclick = () => {
+      applyChanges();
+      close();
+    };
+
+    document.getElementById('btn-tpl-ex-move-up').onclick = () => {
+      const curIdx = state.editingTemplateExerciseIdx;
+      if (swapArrayItems(template.main, curIdx, curIdx - 1)) {
+        state.editingTemplateExerciseIdx = curIdx - 1;
+        saveTemplateState();
+        renderTemplateEditorSections();
+      }
+    };
+
+    document.getElementById('btn-tpl-ex-move-down').onclick = () => {
+      const curIdx = state.editingTemplateExerciseIdx;
+      if (swapArrayItems(template.main, curIdx, curIdx + 1)) {
+        state.editingTemplateExerciseIdx = curIdx + 1;
+        saveTemplateState();
+        renderTemplateEditorSections();
+      }
+    };
+
+    document.getElementById('btn-tpl-ex-delete').onclick = () => {
+      const curIdx = state.editingTemplateExerciseIdx;
+      close();
+      deleteMainExerciseWithUndo(template, curIdx);
+    };
+
+    sheet.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    sheet.onclick = (e) => { if (e.target === sheet) close(); };
+  }
+
+  function generateCustomSessionId(titleOrType) {
+    const slug = String(titleOrType || 'session')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'session';
+    const rand = Math.random().toString(36).substring(2, 6);
+    return `custom-${slug}-${rand}`;
+  }
+
+  function openNewSessionSheet() {
+    const sheet = document.getElementById('sheet-new-session');
+    const btnClose = document.getElementById('btn-close-new-session');
+    if (!sheet) return;
+
+    const close = () => {
+      sheet.classList.remove('open');
+      document.body.style.overflow = '';
+    };
+    if (btnClose) btnClose.onclick = close;
+    sheet.onclick = (e) => { if (e.target === sheet) close(); };
+
+    sheet.querySelectorAll('[data-new-session-type]').forEach(btn => {
+      btn.onclick = () => {
+        const type = btn.dataset.newSessionType;
+        close();
+        createNewSession(type);
+      };
+    });
+
+    sheet.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function createNewSession(type) {
+    const typeLabel = getSessionTypeLabel(type);
+    const id = generateCustomSessionId(type);
+    const title = `New ${typeLabel}`;
+    const kind = (type === 'muay_thai') ? 'muay-thai' : (type === 'cardio' ? 'cardio-mobility' : type);
+
+    state.data.templates[id] = {
+      id,
+      type,
+      kind,
+      title,
+      name: title,
+      shortTitle: title,
+      subtitle: '',
+      durationText: type === 'muay_thai' ? '90 min' : (type === 'mobility' ? '15 min' : '45–60 min'),
+      durationDisplay: type === 'muay_thai' ? '90 min' : (type === 'mobility' ? '15 min' : '45–60 min'),
+      infoNote: '',
+      warmup: [],
+      main: [],
+      cooldown: [],
+      cardio: type === 'cardio' ? { variant: 'run', durationMin: 35, distanceKm: 5 } : null,
+      muayThai: type === 'muay_thai' ? { startTime: '20:00', durationMin: 90 } : null,
+      isBuiltIn: false,
+      updatedAt: new Date().toISOString()
+    };
+
+    saveState();
+    openTemplateEditor(id);
+  }
+
+  function openEditorMoreMenu() {
+    const templateId = state.activeTemplateId;
+    const template = state.data.templates[templateId];
+    const sheet = document.getElementById('sheet-editor-menu');
+    if (!sheet || !template) return;
+
+    const btnDup = document.getElementById('menu-tpl-duplicate');
+    const btnReset = document.getElementById('menu-tpl-reset');
+    const btnDel = document.getElementById('menu-tpl-delete');
+    const btnCancel = document.getElementById('menu-tpl-cancel');
+
+    const close = () => {
+      sheet.classList.remove('open');
+      document.body.style.overflow = '';
+    };
+
+    if (btnReset) {
+      btnReset.style.display = StorageService.isBuiltInSession(templateId) ? 'block' : 'none';
+      btnReset.onclick = () => {
+        close();
+        const title = template.title || template.name || templateId;
+        showConfirmModal('Reset session?', `Reset "${title}" to default?`, async () => {
+          await StorageService.resetTemplate(templateId);
+          state.data = await StorageService.getState();
+          openTemplateEditor(templateId);
+          renderDayStrip();
+          renderSessionView();
+        });
+      };
+    }
+
+    if (btnDup) {
+      btnDup.onclick = () => {
+        close();
+        duplicateSession(templateId);
+      };
+    }
+
+    if (btnDel) {
+      btnDel.onclick = () => {
+        close();
+        deleteSessionWithCheck(templateId);
+      };
+    }
+
+    if (btnCancel) btnCancel.onclick = close;
+    sheet.onclick = (e) => { if (e.target === sheet) close(); };
+
+    sheet.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function duplicateSession(templateId) {
+    const src = state.data.templates[templateId];
+    if (!src) return;
+    const copy = JSON.parse(JSON.stringify(src));
+    const baseTitle = src.title || src.shortTitle || src.name || templateId;
+    const newTitle = `${baseTitle} (Copy)`;
+    const newId = generateCustomSessionId(newTitle);
+    copy.id = newId;
+    copy.title = newTitle;
+    copy.name = newTitle;
+    copy.shortTitle = newTitle;
+    copy.isBuiltIn = false;
+    copy.updatedAt = new Date().toISOString();
+
+    state.data.templates[newId] = copy;
+    saveState();
+    openTemplateEditor(newId);
+    showToast(`Duplicated "${baseTitle}"`);
+  }
+
+  function deleteSessionWithCheck(templateId) {
+    const tpl = state.data.templates[templateId];
+    if (!tpl || templateId === 'rest') return;
+    const title = tpl.title || tpl.shortTitle || tpl.name || templateId;
+
+    const s3 = getBaseScheduleArray('3-day');
+    const s2 = getBaseScheduleArray('2-day');
+    const usedParts = [];
+    s3.forEach((id, idx) => { if (id === templateId) usedParts.push(`${DAY_SHORT[idx]} (3-day)`); });
+    s2.forEach((id, idx) => { if (id === templateId) usedParts.push(`${DAY_SHORT[idx]} (2-day)`); });
+
+    const executeDelete = () => {
+      const backupTpl = JSON.parse(JSON.stringify(tpl));
+      const prevS3 = [...s3];
+      const prevS2 = [...s2];
+
+      if (!state.data.schedules) state.data.schedules = { '3-day': prevS3, '2-day': prevS2 };
+      state.data.schedules['3-day'] = prevS3.map(id => id === templateId ? 'rest' : id);
+      state.data.schedules['2-day'] = prevS2.map(id => id === templateId ? 'rest' : id);
+      delete state.data.templates[templateId];
+
+      saveState();
+      state.activeTemplateId = null;
+      setTemplatesViewMode('sessions');
+      renderDayStrip();
+      renderSessionView();
+
+      showToast(`Deleted "${title}"`, () => {
+        state.data.templates[templateId] = backupTpl;
+        state.data.schedules['3-day'] = prevS3;
+        state.data.schedules['2-day'] = prevS2;
+        saveState();
+        renderTemplatesList();
+        renderDayStrip();
+        renderSessionView();
+      });
+    };
+
+    if (usedParts.length > 0) {
+      showConfirmModal(
+        'Delete session?',
+        `Used on ${usedParts.join(', ')}. Replace with Rest and delete?`,
+        executeDelete
+      );
+    } else {
+      executeDelete();
+    }
   }
 
   function swapArrayItems(arr, i, j) {
@@ -2780,20 +3756,95 @@
 
     // Template Editor Back button
     document.getElementById('btn-back-to-templates').addEventListener('click', () => {
-      renderTemplatesList();
+      state.activeTemplateId = null;
+      setTemplatesViewMode(state.templatesViewMode);
     });
+
+    // Templates Tab Segmented Control (Sessions | Week)
+    const btnModeSessions = document.getElementById('btn-tpl-mode-sessions');
+    const btnModeWeek = document.getElementById('btn-tpl-mode-week');
+    if (btnModeSessions) {
+      btnModeSessions.addEventListener('click', () => {
+        unlockAudioContext();
+        setTemplatesViewMode('sessions');
+      });
+    }
+    if (btnModeWeek) {
+      btnModeWeek.addEventListener('click', () => {
+        unlockAudioContext();
+        setTemplatesViewMode('week');
+      });
+    }
+
+    // New session button
+    const btnNewSession = document.getElementById('btn-new-session');
+    if (btnNewSession) {
+      btnNewSession.addEventListener('click', () => {
+        unlockAudioContext();
+        openNewSessionSheet();
+      });
+    }
+
+    // Week view variant toggle (3-day | 2-day)
+    const btnWeek3 = document.getElementById('btn-tpl-week-3day');
+    const btnWeek2 = document.getElementById('btn-tpl-week-2day');
+    if (btnWeek3) {
+      btnWeek3.addEventListener('click', () => {
+        state.templatesWeekVariant = '3-day';
+        renderTemplatesWeekView();
+      });
+    }
+    if (btnWeek2) {
+      btnWeek2.addEventListener('click', () => {
+        state.templatesWeekVariant = '2-day';
+        renderTemplatesWeekView();
+      });
+    }
+
+    // Reset week schedule to default
+    const btnResetWeek = document.getElementById('btn-reset-week-schedule');
+    if (btnResetWeek) {
+      btnResetWeek.addEventListener('click', () => {
+        const variant = state.templatesWeekVariant || '3-day';
+        showConfirmModal(
+          'Reset week schedule?',
+          `Reset the ${variant} schedule to default?`,
+          async () => {
+            await StorageService.resetWeekSchedule(variant);
+            state.data = await StorageService.getState();
+            renderTemplatesWeekView();
+            renderDayStrip();
+            renderSessionView();
+            showToast(`Reset ${variant} schedule to default`);
+          }
+        );
+      });
+    }
+
+    // Session Editor "⋯" menu button
+    const btnEditorMore = document.getElementById('btn-editor-more');
+    if (btnEditorMore) {
+      btnEditorMore.addEventListener('click', () => {
+        unlockAudioContext();
+        openEditorMoreMenu();
+      });
+    }
 
     // Template Editor Quick Add inputs
     setupQuickAddInputs();
 
     // Reset individual template button
-    document.getElementById('btn-reset-template').addEventListener('click', async () => {
+    document.getElementById('btn-reset-template').addEventListener('click', () => {
       if (!state.activeTemplateId) return;
-      if (confirm(`Reset "${state.activeTemplateId}" to original default?`)) {
+      const tpl = state.data.templates[state.activeTemplateId];
+      const title = tpl?.title || tpl?.name || state.activeTemplateId;
+      showConfirmModal('Reset session?', `Reset "${title}" to original default?`, async () => {
         await StorageService.resetTemplate(state.activeTemplateId);
         state.data = await StorageService.getState();
         openTemplateEditor(state.activeTemplateId);
-      }
+        renderDayStrip();
+        renderSessionView();
+      });
     });
 
     // Progress Detail Back button
@@ -2857,6 +3908,10 @@
           if (template) {
             if (!template.main) template.main = [];
             val.split('\n').map(l => l.trim()).filter(Boolean).forEach(line => {
+              if (getSessionType(template) !== 'strength') {
+                template.main.push({ name: line });
+                return;
+              }
               const parsed = StorageService.parseQuickAdd(line, state.data.library);
               if (parsed) {
                 // Ensure in library

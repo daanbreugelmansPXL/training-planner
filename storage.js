@@ -6,7 +6,22 @@
 
 const STORAGE_V2_KEY = 'training_planner_v2_data';
 const STORAGE_V1_KEY = 'training_planner_v1_data';
-const CURRENT_SCHEMA_VERSION = 3;
+const CURRENT_SCHEMA_VERSION = 4;
+
+function normalizeSessionType(rawType, id = '') {
+  if (id === 'rest' || rawType === 'rest') return 'rest';
+  if (rawType === 'muay_thai' || rawType === 'muay-thai') return 'muay_thai';
+  if (rawType === 'mobility' || id === 'mini-mobility' || id.startsWith('mobility-')) return 'mobility';
+  if (rawType === 'cardio' || rawType === 'cardio-mobility') return 'cardio';
+  if (rawType === 'other') return 'other';
+  return 'strength';
+}
+
+function typeToLegacyKind(type) {
+  if (type === 'muay_thai') return 'muay-thai';
+  if (type === 'cardio') return 'cardio-mobility';
+  return type;
+}
 
 function toLocalDateKey(date) {
   const d = (date instanceof Date) ? date : new Date(date);
@@ -92,6 +107,10 @@ function createSeedData() {
       version: CURRENT_SCHEMA_VERSION,
       library,
       templates,
+      schedules: {
+        '3-day': ['muay-thai-1', 'strength-a', 'muay-thai-2', 'strength-b', 'rest', 'strength-c', 'aerobic-base-mobility'],
+        '2-day': ['muay-thai-1', 'rest', 'muay-thai-2', 'fb-strength-1', 'rest', 'fb-strength-2', 'aerobic-base-mobility']
+      },
       logs: {},
       weeks: {},
       settings: { theme: 'auto', lastBackup: null, updatedAt: now }
@@ -141,46 +160,101 @@ function createSeedData() {
 
   // 2. Build templates from plan.js sessions
   Object.values(plan.sessions || {}).forEach(sess => {
-    const isStrength = sess.type === 'strength';
-    const isCardio = sess.type === 'cardio-mobility';
+    const normType = normalizeSessionType(sess.type, sess.id);
+    const isCardio = normType === 'cardio';
+    const isMuayThai = normType === 'muay_thai';
+    const displayTitle = sess.shortTitle || sess.title || sess.id;
+    const infoParts = [sess.goal, sess.when, sess.durationNote, sess.notes].filter(Boolean);
 
     templates[sess.id] = {
       id: sess.id,
-      name: sess.title || sess.id,
-      shortTitle: sess.shortTitle || sess.title,
+      type: normType,
+      kind: typeToLegacyKind(normType),
+      title: displayTitle,
+      name: displayTitle,
+      shortTitle: displayTitle,
       subtitle: sess.subtitle || '',
-      kind: sess.type,
-      durationMin: parseInt(sess.duration, 10) || (sess.type === 'rest' ? 0 : 60),
-      durationDisplay: sess.durationText || sess.duration || '60 min',
-      durationText: sess.durationText || sess.duration || '60 min',
+      durationMin: parseInt(sess.duration, 10) || (normType === 'rest' ? 0 : (isMuayThai ? 90 : 60)),
+      durationDisplay: sess.durationText || sess.duration || (normType === 'rest' ? '' : '60 min'),
+      durationText: sess.durationText || sess.duration || (normType === 'rest' ? '' : '60 min'),
       durationNote: sess.durationNote || '',
+      infoNote: sess.infoNote || infoParts.join(' '),
       goal: sess.goal || '',
       when: sess.when || '',
-      warmup: (sess.warmup || []).map(text => ({ name: text })),
-      main: (sess.exercises || []).map(ex => ({
-        exerciseId: ex.id,
-        name: ex.name,
-        sets: ex.targetSets || 3,
-        repMin: ex.repMin || 8,
-        repMax: ex.repMax || 12,
-        repRange: ex.repRange || '8–12',
-        targetLabel: ex.targetLabel || '',
-        restSec: ex.restSeconds || 90
-      })),
-      cooldown: (sess.cooldown || []).map(text => ({ name: text })),
+      warmup: (sess.warmup || []).map(item => typeof item === 'string' ? { name: item } : { ...item }),
+      main: (sess.exercises || []).map(ex => {
+        if (normType !== 'strength') {
+          return {
+            name: ex.name,
+            durationSec: ex.durationSec || null,
+            reps: ex.reps || null,
+            perSide: !!ex.perSide
+          };
+        }
+        return {
+          exerciseId: ex.id,
+          name: ex.name,
+          exercise: ex.name,
+          sets: ex.targetSets || 3,
+          repMin: ex.repMin || 8,
+          repMax: ex.repMax || 12,
+          repRange: ex.repRange || '8–12',
+          targetLabel: ex.targetLabel || '',
+          restSec: ex.restSeconds || 90,
+          perSide: !!ex.perSide
+        };
+      }),
+      cooldown: (sess.cooldown || []).map(item => typeof item === 'string' ? { name: item } : { ...item }),
       cardio: isCardio ? {
-        variant: 'run-7km',
+        variant: 'run',
         durationMin: 40,
         distanceKm: 7.5
       } : null,
+      muayThai: isMuayThai ? {
+        startTime: '20:00',
+        durationMin: 90
+      } : null,
+      isBuiltIn: true,
       updatedAt: now
     };
   });
+
+  if (!templates['rest']) {
+    templates['rest'] = {
+      id: 'rest',
+      type: 'rest',
+      kind: 'rest',
+      title: 'Rest',
+      name: 'Rest',
+      shortTitle: 'Rest',
+      subtitle: 'Recovery',
+      durationMin: 0,
+      durationDisplay: '',
+      durationText: '',
+      infoNote: 'Rest and recovery day.',
+      warmup: [],
+      main: [],
+      cooldown: [],
+      isBuiltIn: true,
+      updatedAt: now
+    };
+  }
+
+  const sched3 = plan.weeklyPlans?.['3-day-plan']?.schedule
+    ? [...plan.weeklyPlans['3-day-plan'].schedule]
+    : ['muay-thai-1', 'strength-a', 'muay-thai-2', 'strength-b', 'rest', 'strength-c', 'aerobic-base-mobility'];
+  const sched2 = plan.weeklyPlans?.['2-day-fallback']?.schedule
+    ? [...plan.weeklyPlans['2-day-fallback'].schedule]
+    : ['muay-thai-1', 'rest', 'muay-thai-2', 'fb-strength-1', 'rest', 'fb-strength-2', 'aerobic-base-mobility'];
 
   return {
     version: CURRENT_SCHEMA_VERSION,
     library,
     templates,
+    schedules: {
+      '3-day': sched3,
+      '2-day': sched2
+    },
     logs: {},
     weeks: {},
     settings: {
@@ -279,21 +353,55 @@ function migrateToV3(data) {
 
   out.logs = newLogs;
 
-  // Backfill missing template display fields from seed without overwriting edits
-  if (!out.templates) out.templates = seed.templates;
-  Object.keys(seed.templates).forEach(tid => {
-    if (out.templates[tid]) {
-      if (!out.templates[tid].durationText && seed.templates[tid].durationText) {
-        out.templates[tid].durationText = seed.templates[tid].durationText;
-      }
-      if (!out.templates[tid].subtitle && seed.templates[tid].subtitle) {
-        out.templates[tid].subtitle = seed.templates[tid].subtitle;
-      }
-      if (seed.templates[tid].durationNote && !out.templates[tid].durationNote) {
-        out.templates[tid].durationNote = seed.templates[tid].durationNote;
-      }
+  // Backfill missing template display fields and normalize schema for v4
+  if (!out.templates) out.templates = JSON.parse(JSON.stringify(seed.templates));
+  if (!out.templates['rest'] && seed.templates['rest']) {
+    out.templates['rest'] = JSON.parse(JSON.stringify(seed.templates['rest']));
+  }
+  Object.keys(out.templates).forEach(tid => {
+    const t = out.templates[tid];
+    if (!t || typeof t !== 'object') return;
+    const st = seed.templates[tid];
+    const normType = normalizeSessionType(t.type || t.kind || st?.type, tid);
+    t.id = t.id || tid;
+    t.type = normType;
+    t.kind = typeToLegacyKind(normType);
+    const title = t.title || t.shortTitle || t.name || st?.title || tid;
+    t.title = title;
+    t.shortTitle = title;
+    t.name = title;
+    if (!t.subtitle && st?.subtitle) t.subtitle = st.subtitle;
+    if (!t.durationText && (t.durationDisplay || st?.durationText)) {
+      t.durationText = t.durationDisplay || st.durationText;
     }
+    t.durationDisplay = t.durationText || t.durationDisplay || '';
+    if (t.infoNote === undefined) {
+      const parts = [t.goal, t.when, t.durationNote, st?.infoNote].filter(Boolean);
+      t.infoNote = parts[0] || '';
+    }
+    if (normType === 'cardio' && !t.cardio) {
+      t.cardio = st?.cardio ? { ...st.cardio } : { variant: 'run', durationMin: 40, distanceKm: 7.5 };
+    }
+    if (normType === 'muay_thai' && !t.muayThai) {
+      t.muayThai = st?.muayThai ? { ...st.muayThai } : { startTime: '20:00', durationMin: 90 };
+    }
+    if (!Array.isArray(t.warmup)) t.warmup = [];
+    if (!Array.isArray(t.main)) t.main = [];
+    if (!Array.isArray(t.cooldown)) t.cooldown = [];
+    if (st) t.isBuiltIn = true;
   });
+
+  // Backfill schedules from seed if missing
+  if (!out.schedules || typeof out.schedules !== 'object') {
+    out.schedules = JSON.parse(JSON.stringify(seed.schedules));
+  } else {
+    if (!Array.isArray(out.schedules['3-day']) || out.schedules['3-day'].length !== 7) {
+      out.schedules['3-day'] = [...seed.schedules['3-day']];
+    }
+    if (!Array.isArray(out.schedules['2-day']) || out.schedules['2-day'].length !== 7) {
+      out.schedules['2-day'] = [...seed.schedules['2-day']];
+    }
+  }
 
   if (!out.library) out.library = seed.library;
   if (!out.weeks) out.weeks = {};
@@ -598,8 +706,8 @@ const StorageService = {
       const v2Raw = localStorage.getItem(STORAGE_V2_KEY);
       if (v2Raw) {
         const parsed = JSON.parse(v2Raw);
-        if (parsed && (parsed.version === 2 || parsed.version === 3)) {
-          const needsMigration = parsed.version < CURRENT_SCHEMA_VERSION;
+        if (parsed && parsed.version >= 2) {
+          const needsMigration = parsed.version < CURRENT_SCHEMA_VERSION || !parsed.schedules;
           const normalized = needsMigration ? migrateToV3(parsed) : parsed;
           if (needsMigration) {
             await this.saveState(normalized);
@@ -612,7 +720,7 @@ const StorageService = {
       // Check if v1 exists for migration
       const v1Raw = localStorage.getItem(STORAGE_V1_KEY);
       if (v1Raw) {
-        console.log('[Storage] Migrating from v1 schema to v3...');
+        console.log('[Storage] Migrating from v1 schema...');
         const v1Parsed = JSON.parse(v1Raw);
         const migrated = migrateToV3(migrateV1toV2(v1Parsed));
         this._cache = migrated;
@@ -642,8 +750,8 @@ const StorageService = {
       const v2Raw = localStorage.getItem(STORAGE_V2_KEY);
       if (v2Raw) {
         const parsed = JSON.parse(v2Raw);
-        if (parsed && (parsed.version === 2 || parsed.version === 3)) {
-          const needsMigration = parsed.version < CURRENT_SCHEMA_VERSION;
+        if (parsed && parsed.version >= 2) {
+          const needsMigration = parsed.version < CURRENT_SCHEMA_VERSION || !parsed.schedules;
           const normalized = needsMigration ? migrateToV3(parsed) : parsed;
           if (needsMigration) {
             localStorage.setItem(STORAGE_V2_KEY, JSON.stringify(normalized));
@@ -710,6 +818,14 @@ const StorageService = {
   },
 
   /**
+   * Check if a session ID is a built-in default session from plan.js
+   */
+  isBuiltInSession(sessionId) {
+    const seed = createSeedData();
+    return !!(seed.templates && seed.templates[sessionId]);
+  },
+
+  /**
    * Hard reset a template to default plan.js
    */
   async resetTemplate(sessionId) {
@@ -724,12 +840,28 @@ const StorageService = {
   },
 
   /**
-   * Hard reset all templates to default
+   * Reset a week schedule ('3-day' or '2-day') to default plan.js
+   */
+  async resetWeekSchedule(variant) {
+    const state = await this.getState();
+    const seed = createSeedData();
+    if (!state.schedules) state.schedules = JSON.parse(JSON.stringify(seed.schedules));
+    if (seed.schedules[variant]) {
+      state.schedules[variant] = [...seed.schedules[variant]];
+      await this.saveState(state);
+      return state.schedules[variant];
+    }
+    return null;
+  },
+
+  /**
+   * Hard reset all templates and schedules to default
    */
   async resetAllTemplates() {
     const state = await this.getState();
     const seed = createSeedData();
     state.templates = JSON.parse(JSON.stringify(seed.templates));
+    state.schedules = JSON.parse(JSON.stringify(seed.schedules));
     await this.saveState(state);
     return state.templates;
   },
@@ -820,12 +952,12 @@ const StorageService = {
       throw new Error('Invalid backup file: not a JSON object.');
     }
 
-    // Support importing v1, v2, or v3 format
-    let validV3Data;
+    // Support importing v1, v2, v3, or v4 format
+    let validData;
     if (imported.version === 1) {
-      validV3Data = migrateToV3(migrateV1toV2(imported));
-    } else if (imported.version === 2 || imported.version === 3) {
-      validV3Data = migrateToV3(imported);
+      validData = migrateToV3(migrateV1toV2(imported));
+    } else if (imported.version >= 2) {
+      validData = migrateToV3(imported);
     } else {
       throw new Error('Unsupported backup schema version.');
     }
@@ -834,19 +966,22 @@ const StorageService = {
     const now = new Date().toISOString();
 
     if (mode === 'replace') {
-      validV3Data.settings.lastBackup = now;
-      await this.saveState(validV3Data);
-      return validV3Data;
+      validData.settings.lastBackup = now;
+      await this.saveState(validData);
+      return validData;
     } else {
       // Merge
       const merged = {
         version: CURRENT_SCHEMA_VERSION,
-        library: { ...current.library, ...(validV3Data.library || {}) },
-        templates: { ...current.templates, ...(validV3Data.templates || {}) },
-        logs: { ...current.logs, ...(validV3Data.logs || {}) },
-        weeks: { ...current.weeks, ...(validV3Data.weeks || {}) },
+        library: { ...current.library, ...(validData.library || {}) },
+        templates: { ...current.templates, ...(validData.templates || {}) },
+        schedules: validData.schedules
+          ? JSON.parse(JSON.stringify(validData.schedules))
+          : JSON.parse(JSON.stringify(current.schedules)),
+        logs: { ...current.logs, ...(validData.logs || {}) },
+        weeks: { ...current.weeks, ...(validData.weeks || {}) },
         settings: {
-          theme: validV3Data.settings?.theme || current.settings?.theme || 'auto',
+          theme: validData.settings?.theme || current.settings?.theme || 'auto',
           lastBackup: now,
           updatedAt: now
         }

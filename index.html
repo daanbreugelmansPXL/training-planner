@@ -85,24 +85,113 @@
       <!-- TAB 2: TEMPLATES -->
       <section id="view-templates" class="view-pane">
         <div class="view-content">
-          <!-- Templates Index List -->
+          <!-- Templates Top Bar (Sessions | Week Segmented Control) -->
+          <div id="templates-top-bar" class="templates-top-bar">
+            <div class="templates-header-row">
+              <h2 class="session-title" style="font-size: 1.25rem; margin: 0;">Templates</h2>
+              <div class="week-variant-selector" role="tablist" aria-label="Templates View Mode">
+                <button id="btn-tpl-mode-sessions" class="btn-plan-toggle active" role="tab" aria-selected="true">Sessions</button>
+                <button id="btn-tpl-mode-week" class="btn-plan-toggle" role="tab" aria-selected="false">Week</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sessions Index List -->
           <div id="templates-index-view">
-            <h2 class="session-title" style="font-size: 1.25rem;">Templates</h2>
+            <div class="templates-subbar">
+              <span class="templates-subbar-label">All Sessions</span>
+              <button id="btn-new-session" class="btn-action-text" style="color: var(--accent); font-weight: 700;">+ New session</button>
+            </div>
             <div id="templates-list-container" class="templates-list">
               <!-- Dynamically populated template rows -->
             </div>
           </div>
 
-          <!-- Template Editor Sub-view -->
+          <!-- Week Schedule Editor View -->
+          <div id="templates-week-view" style="display: none;">
+            <div class="templates-subbar">
+              <div class="week-variant-selector" role="radiogroup" aria-label="Edit Schedule Variant">
+                <button id="btn-tpl-week-3day" class="btn-plan-toggle active" role="radio" aria-checked="true">3-day</button>
+                <button id="btn-tpl-week-2day" class="btn-plan-toggle" role="radio" aria-checked="false">2-day</button>
+              </div>
+              <button id="btn-reset-week-schedule" class="btn-action-text" style="color: var(--accent);">Reset week to default</button>
+            </div>
+            <div id="templates-week-list" class="templates-list">
+              <!-- Dynamically populated Mon-Sun 7 rows -->
+            </div>
+          </div>
+
+          <!-- Session Editor Sub-view -->
           <div id="template-editor-view" class="template-editor-view">
             <div class="editor-header-bar">
               <button id="btn-back-to-templates" class="btn-action-text">‹ Back</button>
               <h2 id="editor-template-title" class="editor-title">Strength A</h2>
-              <span id="editor-save-indicator" class="editor-autosave-indicator">✓</span>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span id="editor-save-indicator" class="editor-autosave-indicator">✓</span>
+                <button id="btn-editor-more" class="btn-session-more" title="Session actions">⋯</button>
+              </div>
+            </div>
+
+            <!-- Session Metadata & Schedule Days -->
+            <div class="editor-section editor-meta-grid">
+              <div class="editor-field-row">
+                <label class="editor-field-label" for="editor-field-title">Title</label>
+                <input type="text" id="editor-field-title" class="input-quick-add" placeholder="Session title">
+              </div>
+              <div class="editor-field-row">
+                <label class="editor-field-label" for="editor-field-subtitle">Subtitle</label>
+                <input type="text" id="editor-field-subtitle" class="input-quick-add" placeholder="e.g. Upper body strength">
+              </div>
+              <div class="editor-field-row">
+                <label class="editor-field-label" for="editor-field-duration">Duration</label>
+                <input type="text" id="editor-field-duration" class="input-quick-add" placeholder="e.g. 60–75 min">
+              </div>
+              <div class="editor-field-row">
+                <label class="editor-field-label" for="editor-field-infonote">Info note</label>
+                <textarea id="editor-field-infonote" class="input-quick-add editor-textarea" rows="3" placeholder="Notes shown in the session Info section..."></textarea>
+              </div>
+              <div class="editor-days-grid">
+                <div class="editor-field-row">
+                  <label class="editor-field-label" for="editor-day-3day">Day (3-day plan)</label>
+                  <select id="editor-day-3day" class="editor-select"></select>
+                </div>
+                <div class="editor-field-row">
+                  <label class="editor-field-label" for="editor-day-2day">Day (2-day plan)</label>
+                  <select id="editor-day-2day" class="editor-select"></select>
+                </div>
+              </div>
+
+              <!-- Muay Thai Type Fields -->
+              <div id="editor-mt-fields" class="editor-days-grid" style="display: none;">
+                <div class="editor-field-row">
+                  <label class="editor-field-label" for="editor-mt-start">Start time</label>
+                  <input type="text" id="editor-mt-start" class="input-quick-add" placeholder="20:00">
+                </div>
+                <div class="editor-field-row">
+                  <label class="editor-field-label" for="editor-mt-duration">Duration (min)</label>
+                  <input type="number" id="editor-mt-duration" class="input-quick-add" placeholder="90">
+                </div>
+              </div>
+
+              <!-- Cardio Type Fields -->
+              <div id="editor-cardio-fields" class="editor-cardio-grid" style="display: none;">
+                <div class="editor-field-row">
+                  <label class="editor-field-label" for="editor-cardio-variant">Variant</label>
+                  <input type="text" id="editor-cardio-variant" class="input-quick-add" placeholder="run">
+                </div>
+                <div class="editor-field-row">
+                  <label class="editor-field-label" for="editor-cardio-duration">Target (min)</label>
+                  <input type="number" id="editor-cardio-duration" class="input-quick-add" placeholder="40">
+                </div>
+                <div class="editor-field-row">
+                  <label class="editor-field-label" for="editor-cardio-distance">Distance (km)</label>
+                  <input type="text" id="editor-cardio-distance" class="input-quick-add" placeholder="7.5">
+                </div>
+              </div>
             </div>
 
             <!-- Warm-up Section -->
-            <div class="editor-section">
+            <div class="editor-section" id="editor-section-warmup">
               <div class="editor-section-title">Warm-up</div>
               <div id="editor-warmup-container" class="editor-rows-container"></div>
               <div class="quick-add-wrap">
@@ -111,8 +200,8 @@
             </div>
 
             <!-- Main Exercises Section -->
-            <div class="editor-section">
-              <div class="editor-section-title">Main Exercises</div>
+            <div class="editor-section" id="editor-section-main">
+              <div class="editor-section-title" id="editor-main-section-title">Main Exercises</div>
               <div id="editor-main-container" class="editor-rows-container"></div>
               <div class="quick-add-wrap">
                 <input type="text" id="quick-add-main" class="input-quick-add" placeholder="Add exercise (e.g. Bench press 3x6-10 2min)...">
@@ -120,7 +209,7 @@
             </div>
 
             <!-- Cooldown Section -->
-            <div class="editor-section">
+            <div class="editor-section" id="editor-section-cooldown">
               <div class="editor-section-title">Cooldown</div>
               <div id="editor-cooldown-container" class="editor-rows-container"></div>
               <div class="quick-add-wrap">
@@ -128,7 +217,7 @@
               </div>
             </div>
 
-            <!-- Reset Template Button -->
+            <!-- Reset Template Button (also accessible in "⋯" menu) -->
             <div style="margin-top: var(--space-4); display: flex; justify-content: flex-end;">
               <button id="btn-reset-template" class="btn-action-text" style="color: var(--accent);">Reset to default</button>
             </div>
@@ -221,6 +310,10 @@
           <h3 id="reschedule-title" class="sheet-title">Move Session</h3>
           <button id="btn-close-reschedule" class="btn-action-text">✕</button>
         </div>
+        <label class="reschedule-scope-row">
+          <span>Just this week</span>
+          <input type="checkbox" id="chk-reschedule-this-week" checked>
+        </label>
         <div id="reschedule-days-list" class="reschedule-days-list">
           <!-- 7 days vertical list -->
         </div>
@@ -277,7 +370,7 @@
           </div>
 
           <div style="margin-top: var(--space-4); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px;">
-            <span class="app-version-tag" style="font-size: 11px; color: var(--text-muted); letter-spacing: 0.05em;">Training Planner 2.3c</span>
+            <span class="app-version-tag" style="font-size: 11px; color: var(--text-muted); letter-spacing: 0.05em;">Training Planner v2.3b</span>
             <span class="app-credit-tag" style="font-size: 12px; color: var(--text-dim); text-align: center;">Built by Daan Breugelmans with Antigravity</span>
           </div>
         </div>
@@ -426,6 +519,46 @@
           <button id="btn-modal-cancel" class="btn-action-text" style="flex: 1;">Cancel</button>
           <button id="btn-modal-confirm" class="btn-primary-action" style="flex: 1;">Confirm</button>
         </div>
+      </div>
+    </div>
+
+    <!-- New Session Type Picker Bottom Sheet -->
+    <div id="sheet-new-session" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="new-session-sheet-title">
+      <div class="bottom-sheet">
+        <div class="sheet-header">
+          <h3 id="new-session-sheet-title" class="sheet-title">New Session Type</h3>
+          <button id="btn-close-new-session" class="btn-action-text">✕</button>
+        </div>
+        <div class="menu-action-list">
+          <button class="menu-action-item" data-new-session-type="strength">Strength</button>
+          <button class="menu-action-item" data-new-session-type="cardio">Cardio</button>
+          <button class="menu-action-item" data-new-session-type="mobility">Mobility</button>
+          <button class="menu-action-item" data-new-session-type="muay_thai">Muay Thai</button>
+          <button class="menu-action-item" data-new-session-type="other">Other</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Session Editor More Menu ("⋯") -->
+    <div id="sheet-editor-menu" class="bottom-sheet-overlay" role="dialog" aria-modal="true">
+      <div class="bottom-sheet session-menu-sheet">
+        <div class="menu-action-list">
+          <button id="menu-tpl-duplicate" class="menu-action-item">Duplicate</button>
+          <button id="menu-tpl-reset" class="menu-action-item">Reset to default</button>
+          <button id="menu-tpl-delete" class="menu-action-item" style="color: var(--accent);">Delete</button>
+          <button id="menu-tpl-cancel" class="menu-action-item menu-cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Week View Pick Day Session Bottom Sheet -->
+    <div id="sheet-pick-day-session" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="pick-day-session-title">
+      <div class="bottom-sheet">
+        <div class="sheet-header">
+          <h3 id="pick-day-session-title" class="sheet-title">Select Session</h3>
+          <button id="btn-close-pick-day-session" class="btn-action-text">✕</button>
+        </div>
+        <div id="pick-day-session-list" class="pick-day-session-list"></div>
       </div>
     </div>
 
