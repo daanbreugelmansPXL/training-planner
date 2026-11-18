@@ -2049,28 +2049,22 @@ textarea {
   margin-top: 2px;
 }
 
-/* Sticky Bottom Finish Workout Bar */
-.sticky-finish-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
-  padding: 10px 16px;
-  background: rgba(10, 10, 11, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-top: 1px solid var(--line-hairline);
-  z-index: 45;
+/* In-Flow Session Completion Control (End of session content, never fixed/sticky) */
+.session-complete-footer {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
+  max-width: 320px;
+  margin: 24px auto 0;
+  padding-bottom: 24px;
 }
 
-.btn-finish-workout {
+.btn-session-complete {
   flex: 1;
   height: 44px;
-  background: var(--accent);
-  color: #fff;
+  background-color: var(--accent);
+  color: var(--accent-text);
   border: none;
   border-radius: var(--radius-sm);
   font-size: 15px;
@@ -2081,40 +2075,44 @@ textarea {
   cursor: pointer;
 }
 
-.btn-finish-workout.is-done {
-  background: var(--bg-surface);
-  color: var(--text-muted);
+.btn-session-complete.is-done {
+  background-color: var(--bg-surface);
+  color: var(--text);
   border: 1px solid var(--line-hairline);
 }
 
-.btn-undo-finish {
-  padding: 0 16px;
+.btn-session-complete:active {
+  opacity: 0.85;
+}
+
+.btn-session-undo {
+  padding: 0 14px;
   height: 44px;
   background: var(--bg-surface);
   color: var(--text-muted);
   border: 1px solid var(--line-hairline);
   border-radius: var(--radius-sm);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.btn-undo-finish:hover {
+.btn-session-undo:hover {
   color: var(--text);
   border-color: var(--line-strong);
 }
 
 .btn-start-workout {
-  width: 100%;
-  height: 46px;
-  background: var(--accent);
-  color: #fff;
-  border: none;
+  height: 38px;
+  padding: 0 18px;
+  background: var(--bg-surface);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
@@ -2124,8 +2122,35 @@ textarea {
   opacity: 0.85;
 }
 
-.btn-finish-workout:active {
-  opacity: 0.85;
+.completion-mt-prompt {
+  width: 100%;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+
+.completion-mt-rpe-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.completion-mt-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.completion-mt-rpe-btns {
+  display: flex;
+  gap: 4px;
 }
 
 /* Completion Sheet */

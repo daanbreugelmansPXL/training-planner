@@ -185,12 +185,6 @@
 
     </main>
 
-    <!-- Sticky Mark as Done Bar (Docked above bottom nav) -->
-    <div id="sticky-finish-bar" class="sticky-finish-bar" style="display: none;">
-      <button id="btn-finish-workout" class="btn-finish-workout">Mark as done</button>
-      <button id="btn-undo-finish" class="btn-undo-finish" style="display: none;">Undo</button>
-    </div>
-
     <!-- Rest Timer (Docked compact hairline bar above bottom nav) -->
     <div id="docked-rest-timer" class="rest-timer-docked" role="region" aria-label="Rest Timer">
       <div class="rest-timer-inner">
@@ -397,6 +391,14 @@
 
           <div id="completion-streak-badge" class="completion-streak-badge">
             Streak: 1 session
+          </div>
+
+          <div id="completion-mt-prompt" class="completion-mt-prompt" style="display: none;">
+            <div class="completion-mt-rpe-row">
+              <span class="completion-mt-label">Effort (RPE)</span>
+              <div class="completion-mt-rpe-btns" id="completion-mt-rpe-btns"></div>
+            </div>
+            <input type="text" id="completion-mt-note" class="input-exercise-note" placeholder="Muay Thai note (sparring, clinch, pads)...">
           </div>
 
           <button id="btn-close-completion" class="btn-primary-action" style="width: 100%; margin-top: var(--space-4);">Close</button>

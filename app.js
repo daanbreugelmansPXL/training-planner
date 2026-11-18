@@ -544,7 +544,9 @@
         ` : ''}
       </div>
 
+      <div id="session-start-slot"></div>
       <div id="session-body"></div>
+      <div id="session-complete-slot"></div>
     `;
 
     // Elapsed timer management
@@ -591,22 +593,22 @@
     }
 
     // Render Body according to kind
+    const startSlot = document.getElementById('session-start-slot');
     const bodyEl = document.getElementById('session-body');
+    const completeSlot = document.getElementById('session-complete-slot');
 
-    // Add "Start workout" button at top if planned and strength or cardio
-    if ((template.kind === 'strength' || template.kind === 'cardio-mobility') && status === 'planned') {
-      const startWrap = document.createElement('div');
-      startWrap.className = 'session-start-wrap';
-      startWrap.innerHTML = `<button id="btn-start-workout" class="btn-start-workout">Start workout</button>`;
-      bodyEl.appendChild(startWrap);
-      startWrap.querySelector('#btn-start-workout').addEventListener('click', () => {
+    // Add small "Start workout" control at top if planned and strength or cardio
+    const isStrengthOrCardio = (template.kind === 'strength' || template.kind === 'cardio-mobility' || template.kind === 'cardio');
+    if (startSlot && isStrengthOrCardio && status === 'planned') {
+      startSlot.innerHTML = `<div class="session-start-wrap"><button id="btn-start-workout" class="btn-start-workout">Start workout</button></div>`;
+      startSlot.querySelector('#btn-start-workout').addEventListener('click', () => {
         startWorkout(log);
       });
     }
 
-    if (template.kind === 'muay-thai') {
+    if (template.kind === 'muay-thai' || template.kind === 'muay_thai') {
       renderMuayThaiSession(bodyEl, sessionId, log);
-    } else if (template.kind === 'cardio-mobility') {
+    } else if (template.kind === 'cardio-mobility' || template.kind === 'cardio' || template.kind === 'mobility') {
       renderCardioSession(bodyEl, template, log);
     } else if (template.kind === 'rest') {
       renderRestSession(bodyEl, log);
@@ -614,38 +616,69 @@
       renderStrengthSession(bodyEl, template, log, effectiveMain);
     }
 
-    // Sticky Bottom "Mark as done" bar
-    const finishBar = document.getElementById('sticky-finish-bar');
-    const btnFinish = document.getElementById('btn-finish-workout');
-    const btnUndoFinish = document.getElementById('btn-undo-finish');
-
-    if (template.kind === 'rest') {
-      if (finishBar) finishBar.style.display = 'none';
-    } else {
-      if (finishBar) finishBar.style.display = 'flex';
-      if (btnFinish) {
-        if (isDone) {
-          btnFinish.textContent = 'Done ✓';
-          btnFinish.classList.add('is-done');
-        } else {
-          btnFinish.textContent = 'Mark as done';
-          btnFinish.classList.remove('is-done');
-        }
-        btnFinish.onclick = () => {
-          if (!isDone) {
-            handleMarkAsDone(log, template);
-          } else {
-            showCompletionSheet(log, template);
-          }
-        };
-      }
-      if (btnUndoFinish) {
-        btnUndoFinish.style.display = isDone ? 'block' : 'none';
-        btnUndoFinish.onclick = () => {
-          undoFinishSession(log);
-        };
-      }
+    // Single shared in-flow completion control at the very end of the session content
+    if (completeSlot && template.kind !== 'rest') {
+      renderSessionCompletionFooter(completeSlot, log, template);
     }
+  }
+
+  function renderSessionCompletionFooter(container, log, template) {
+    const isDone = (log.status === 'done');
+    container.innerHTML = `
+      <div class="session-complete-footer">
+        <button id="btn-session-complete" class="btn-session-complete ${isDone ? 'is-done' : ''}">
+          ${isDone ? 'Done ✓' : 'Mark as done'}
+        </button>
+        ${isDone ? `<button id="btn-session-undo" class="btn-session-undo">Undo</button>` : ''}
+      </div>
+    `;
+
+    const btnComplete = container.querySelector('#btn-session-complete');
+    if (btnComplete) {
+      btnComplete.addEventListener('click', () => {
+        if (!isDone) {
+          handleMarkAsDone(log, template);
+        } else {
+          showCompletionSheet(log, template);
+        }
+      });
+    }
+
+    const btnUndo = container.querySelector('#btn-session-undo');
+    if (btnUndo) {
+      btnUndo.addEventListener('click', () => {
+        undoFinishSession(log);
+      });
+    }
+  }
+
+  function showConfirmModal(title, message, onConfirm) {
+    const modal = document.getElementById('modal-confirm');
+    const titleEl = document.getElementById('modal-confirm-title');
+    const msgEl = document.getElementById('modal-confirm-msg');
+    const btnCancel = document.getElementById('btn-modal-cancel');
+    const btnConfirm = document.getElementById('btn-modal-confirm');
+    if (!modal || !btnCancel || !btnConfirm) {
+      if (confirm(message)) onConfirm();
+      return;
+    }
+    if (titleEl) titleEl.textContent = title || 'Confirm';
+    if (msgEl) msgEl.textContent = message || '';
+    modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+
+    const close = () => {
+      modal.classList.remove('open');
+      document.body.style.overflow = '';
+    };
+    btnCancel.onclick = close;
+    btnConfirm.onclick = () => {
+      close();
+      onConfirm();
+    };
+    modal.onclick = (e) => {
+      if (e.target === modal) close();
+    };
   }
 
   function startElapsedTimer(startedAt) {
@@ -676,15 +709,34 @@
   function startWorkout(log) {
     unlockAudioContext();
     log.status = 'in_progress';
-    log.startedAt = new Date().toISOString();
+    if (!log.startedAt) log.startedAt = new Date().toISOString();
     saveState();
     renderSessionView();
     renderDayStrip();
   }
 
-  function handleMarkAsDone(log, template) {
+  function completeSession(log, template, opts = {}) {
+    const nowIso = new Date().toISOString();
+    log.status = 'done';
+    if (!log.startedAt) log.startedAt = nowIso;
+    log.finishedAt = nowIso;
+    log.completed = true;
+    log.completedAt = nowIso;
+    stopElapsedTimer();
+    saveState();
+    renderDayStrip();
+    renderSessionView();
+    if (state.activeTab === 'progress') {
+      renderProgressView();
+    }
+    if (!opts.silent) {
+      showCompletionSheet(log, template);
+    }
+  }
+
+  function handleMarkAsDone(log, template, opts = {}) {
     unlockAudioContext();
-    if (template && template.kind === 'strength' && log.exercises) {
+    if (!opts.skipConfirm && template && template.kind === 'strength' && log.exercises) {
       let unchecked = 0;
       log.exercises.forEach(ex => {
         (ex.sets || []).forEach(s => {
@@ -692,28 +744,29 @@
         });
       });
       if (unchecked > 0) {
-        const confirmed = confirm(`${unchecked} set${unchecked > 1 ? 's' : ''} not done. Mark as done anyway?`);
-        if (!confirmed) return;
+        showConfirmModal(
+          'Finish workout?',
+          `${unchecked} set${unchecked > 1 ? 's' : ''} not done. Mark as done anyway?`,
+          () => completeSession(log, template, opts)
+        );
+        return;
       }
     }
-    log.status = 'done';
-    log.completed = true;
-    log.completedAt = new Date().toISOString();
-    stopElapsedTimer();
-    saveState();
-    renderSessionView();
-    renderDayStrip();
-    showCompletionSheet(log, template);
+    completeSession(log, template, opts);
   }
 
   function undoFinishSession(log) {
     unlockAudioContext();
     log.status = 'planned';
     log.completed = false;
-    delete log.completedAt;
+    log.finishedAt = null;
+    log.completedAt = null;
     saveState();
-    renderSessionView();
     renderDayStrip();
+    renderSessionView();
+    if (state.activeTab === 'progress') {
+      renderProgressView();
+    }
   }
 
   function showCompletionSheet(log, template) {
@@ -723,43 +776,157 @@
     if (nameEl && template) {
       nameEl.textContent = template.shortTitle || template.name || 'Workout';
     }
+
+    // Duration stat
+    const durEl = document.getElementById('completion-stat-duration');
+    if (durEl) {
+      if (log.startedAt && log.finishedAt) {
+        const mins = Math.max(1, Math.round((new Date(log.finishedAt).getTime() - new Date(log.startedAt).getTime()) / 60000));
+        durEl.textContent = `${mins} min`;
+      } else if (log.duration) {
+        durEl.textContent = `${log.duration} min`;
+      } else {
+        durEl.textContent = template?.durationText || '—';
+      }
+    }
+
+    // Sets Done & Volume stats
+    let setsDone = 0;
+    let totalVol = 0;
+    (log.exercises || []).forEach(ex => {
+      (ex.sets || []).forEach(s => {
+        if (s.done) {
+          setsDone++;
+          const kg = Number(s.kg) || 0;
+          const reps = Number(s.reps) || 0;
+          totalVol += kg * reps;
+        }
+      });
+    });
+
+    const setsEl = document.getElementById('completion-stat-sets');
+    const volEl = document.getElementById('completion-stat-volume');
+    if (setsEl) setsEl.textContent = String(setsDone);
+    if (volEl) volEl.textContent = totalVol > 0 ? `${Math.round(totalVol)} kg` : '—';
+
+    // Streak badge
+    const streakEl = document.getElementById('completion-streak-badge');
+    if (streakEl) {
+      const s = typeof calculateSessionStreak === 'function' ? calculateSessionStreak() : calculateWeeklyStreak();
+      streakEl.textContent = `Streak: ${s} session${s === 1 ? '' : 's'}`;
+    }
+
+    // Muay Thai RPE/note prompt right after marking done
+    const mtPrompt = document.getElementById('completion-mt-prompt');
+    const isMuayThai = template && (template.kind === 'muay-thai' || template.kind === 'muay_thai');
+    if (mtPrompt) {
+      if (isMuayThai) {
+        mtPrompt.style.display = 'flex';
+        const rpeWrap = document.getElementById('completion-mt-rpe-btns');
+        if (rpeWrap) {
+          rpeWrap.innerHTML = [6, 7, 8, 9, 10].map(r => `
+            <button class="btn-action-text btn-mt-sheet-rpe ${log.rpe === r ? 'active' : ''}" data-rpe="${r}">${r}</button>
+          `).join('');
+          rpeWrap.querySelectorAll('.btn-mt-sheet-rpe').forEach(btn => {
+            btn.addEventListener('click', () => {
+              unlockAudioContext();
+              log.rpe = parseInt(btn.dataset.rpe, 10);
+              rpeWrap.querySelectorAll('.btn-mt-sheet-rpe').forEach(b => b.classList.toggle('active', b === btn));
+              saveState();
+              renderSessionView();
+            });
+          });
+        }
+        const mtNote = document.getElementById('completion-mt-note');
+        if (mtNote) {
+          mtNote.value = log.sessionNote || '';
+          mtNote.oninput = () => {
+            log.sessionNote = mtNote.value;
+            const inlineNote = document.getElementById('input-session-note');
+            if (inlineNote) inlineNote.value = mtNote.value;
+            saveState();
+          };
+        }
+      } else {
+        mtPrompt.style.display = 'none';
+      }
+    }
+
     sheet.classList.add('open');
-    const closeBtn = sheet.querySelector('.btn-sheet-close, [data-close-sheet], #btn-close-completion');
+    document.body.style.overflow = 'hidden';
+    const close = () => {
+      sheet.classList.remove('open');
+      document.body.style.overflow = '';
+    };
+    const closeBtn = sheet.querySelector('#btn-close-completion, .btn-sheet-close, [data-close-sheet]');
     if (closeBtn) {
-      closeBtn.onclick = () => sheet.classList.remove('open');
+      closeBtn.onclick = close;
     }
     sheet.onclick = (e) => {
-      if (e.target === sheet) sheet.classList.remove('open');
+      if (e.target === sheet) close();
     };
   }
 
   function openSessionMenu(log, template) {
     const sheet = document.getElementById('sheet-session-menu');
     if (!sheet) return;
-    sheet.classList.add('open');
-    const btnSkip = sheet.querySelector('#btn-menu-skip');
-    const btnReopen = sheet.querySelector('#btn-menu-reopen');
+    const btnSkip = sheet.querySelector('#menu-btn-skip');
+    const btnReopen = sheet.querySelector('#menu-btn-reopen');
+    const btnCancel = sheet.querySelector('#menu-btn-cancel');
+
+    const status = log.status || (log.completed ? 'done' : 'planned');
     if (btnSkip) {
+      btnSkip.style.display = status === 'skipped' ? 'none' : 'block';
       btnSkip.onclick = () => {
         sheet.classList.remove('open');
-        log.status = 'skipped';
-        saveState();
-        renderSessionView();
-        renderDayStrip();
+        document.body.style.overflow = '';
+        showConfirmModal('Skip workout?', 'Mark this session as skipped?', () => {
+          const prevStatus = log.status;
+          const prevCompleted = log.completed;
+          const prevFinished = log.finishedAt;
+          log.status = 'skipped';
+          log.completed = false;
+          log.finishedAt = null;
+          log.completedAt = null;
+          stopElapsedTimer();
+          saveState();
+          renderDayStrip();
+          renderSessionView();
+          if (state.activeTab === 'progress') renderProgressView();
+          showToast('Workout skipped', () => {
+            log.status = prevStatus || 'planned';
+            log.completed = !!prevCompleted;
+            log.finishedAt = prevFinished || null;
+            log.completedAt = prevFinished || null;
+            saveState();
+            renderDayStrip();
+            renderSessionView();
+            if (state.activeTab === 'progress') renderProgressView();
+          });
+        });
       };
     }
     if (btnReopen) {
+      btnReopen.style.display = (status === 'done' || status === 'skipped') ? 'block' : 'none';
       btnReopen.onclick = () => {
         sheet.classList.remove('open');
-        log.status = 'planned';
-        log.completed = false;
-        saveState();
-        renderSessionView();
-        renderDayStrip();
+        document.body.style.overflow = '';
+        undoFinishSession(log);
       };
     }
+    if (btnCancel) {
+      btnCancel.onclick = () => {
+        sheet.classList.remove('open');
+        document.body.style.overflow = '';
+      };
+    }
+    sheet.classList.add('open');
+    document.body.style.overflow = 'hidden';
     sheet.onclick = (e) => {
-      if (e.target === sheet) sheet.classList.remove('open');
+      if (e.target === sheet) {
+        sheet.classList.remove('open');
+        document.body.style.overflow = '';
+      }
     };
   }
 
@@ -768,7 +935,6 @@
      ========================================================================== */
 
   function renderMuayThaiSession(container, sessionId, log) {
-    const isDone = log.completed;
     container.innerHTML = `
       <div style="display: flex; flex-direction: column; gap: var(--space-4);">
         <p style="font-size: 14px; color: var(--text-muted);">
@@ -783,10 +949,6 @@
             `).join('')}
           </div>
         </div>
-
-        <button id="btn-toggle-mt-done" class="btn-primary-block" style="${isDone ? 'background: var(--line-hairline); color: var(--text);' : ''}">
-          ${isDone ? 'Completed ✓' : 'Mark Done'}
-        </button>
 
         <div style="margin-top: var(--space-2);">
           <input type="text" id="input-session-note" class="input-exercise-note" placeholder="Session note..." value="${log.sessionNote || ''}">
@@ -803,16 +965,6 @@
       });
     });
 
-    const doneBtn = document.getElementById('btn-toggle-mt-done');
-    doneBtn.addEventListener('click', () => {
-      unlockAudioContext();
-      log.completed = !log.completed;
-      log.completedAt = log.completed ? new Date().toISOString() : null;
-      saveState();
-      renderDayStrip();
-      renderSessionView();
-    });
-
     const noteInp = document.getElementById('input-session-note');
     if (noteInp) {
       noteInp.addEventListener('input', () => {
@@ -827,7 +979,6 @@
      ========================================================================== */
 
   function renderCardioSession(container, template, log) {
-    const isDone = log.completed;
     const variant = log.variant || template.cardio?.variant || 'run-7km';
 
     container.innerHTML = `
@@ -879,10 +1030,6 @@
           </div>
         </div>
 
-        <button id="btn-toggle-cardio-done" class="btn-primary-block" style="${isDone ? 'background: var(--line-hairline); color: var(--text);' : ''}">
-          ${isDone ? 'Completed ✓' : 'Mark Done'}
-        </button>
-
         <input type="text" id="input-session-note" class="input-exercise-note" placeholder="Session note..." value="${log.sessionNote || ''}">
       </div>
     `;
@@ -914,19 +1061,13 @@
         const idx = parseInt(item.dataset.mobilityIdx, 10);
         if (!log.miniMobilityDone) log.miniMobilityDone = [];
         log.miniMobilityDone[idx] = !log.miniMobilityDone[idx];
+        const isDone = log.miniMobilityDone[idx];
+        item.classList.toggle('done', isDone);
+        const sq = item.querySelector('.check-square');
+        if (sq) sq.innerHTML = isDone ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : '';
         saveState();
-        renderSessionView();
+        renderDayStrip();
       });
-    });
-
-    const doneBtn = document.getElementById('btn-toggle-cardio-done');
-    doneBtn.addEventListener('click', () => {
-      unlockAudioContext();
-      log.completed = !log.completed;
-      log.completedAt = log.completed ? new Date().toISOString() : null;
-      saveState();
-      renderDayStrip();
-      renderSessionView();
     });
 
     const noteInp = document.getElementById('input-session-note');
@@ -943,30 +1084,15 @@
      ========================================================================== */
 
   function renderRestSession(container, log) {
-    const isDone = log.completed;
     container.innerHTML = `
       <div style="display: flex; flex-direction: column; gap: var(--space-4);">
         <p style="font-size: 14px; color: var(--text-muted);">
           Rest and recovery. Hydrate, prioritize 8+ hours sleep, and take an easy walk.
         </p>
 
-        <button id="btn-toggle-rest-done" class="btn-action-text" style="width: 100%; min-height: 44px; font-weight: 700;">
-          ${isDone ? 'Rest Day Acknowledged ✓' : 'Mark Done'}
-        </button>
-
         <input type="text" id="input-session-note" class="input-exercise-note" placeholder="Daily note..." value="${log.sessionNote || ''}">
       </div>
     `;
-
-    const doneBtn = document.getElementById('btn-toggle-rest-done');
-    doneBtn.addEventListener('click', () => {
-      unlockAudioContext();
-      log.completed = !log.completed;
-      log.completedAt = log.completed ? new Date().toISOString() : null;
-      saveState();
-      renderDayStrip();
-      renderSessionView();
-    });
 
     const noteInp = document.getElementById('input-session-note');
     if (noteInp) {
