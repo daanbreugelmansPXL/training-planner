@@ -1,0 +1,436 @@
+{
+  "format": "training-planner-program",
+  "version": 1,
+  "name": "Muay Thai + Strength v1",
+  "defaultVariant": "2-day",
+  "sessions": [
+    {
+      "id": "muay-thai-1",
+      "type": "muay_thai",
+      "title": "Muay Thai 1",
+      "subtitle": "Club training",
+      "durationText": "90 min",
+      "infoNote": "High intensity. Keep it lower in the first week back.",
+      "muayThai": {
+        "startTime": "20:00",
+        "durationMin": 90
+      }
+    },
+    {
+      "id": "muay-thai-2",
+      "type": "muay_thai",
+      "title": "Muay Thai 2",
+      "subtitle": "Club training",
+      "durationText": "90 min",
+      "infoNote": "High intensity. Keep it lower in the first week back.",
+      "muayThai": {
+        "startTime": "20:00",
+        "durationMin": 90
+      }
+    },
+    {
+      "id": "strength-a",
+      "type": "strength",
+      "title": "Strength A",
+      "subtitle": "Squat pattern, horizontal push/pull",
+      "durationText": "55–60 min",
+      "infoNote": "Emphasis: squat pattern, horizontal push/pull and general strength. Return after illness: weeks 1–2 do 2 sets per exercise at 3–4 reps in reserve, week 3 full sets at 3, week 4 at 2–3, week 5+ at 1–3. Increase weight only when all sets reach the top of the rep range with good form. Optional: alternate lateral raises and Pallof presses to save time.",
+      "warmup": [
+        {
+          "name": "Easy bike or brisk walk",
+          "durationSec": 240
+        },
+        {
+          "name": "Bodyweight squats",
+          "reps": 10
+        },
+        {
+          "name": "Hip hinges",
+          "reps": 8
+        },
+        {
+          "name": "Arm circles (each direction)",
+          "reps": 10
+        },
+        {
+          "name": "Band pull-aparts (or light cable face pulls)",
+          "reps": 10
+        },
+        {
+          "name": "2–3 build-up sets of the first exercise"
+        }
+      ],
+      "main": [
+        {
+          "exercise": "Goblet squat",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 10,
+          "restSec": 120,
+          "tip": "Squat as deep as you can control without pain.",
+          "alternatives": [
+            "Dumbbell front squat"
+          ]
+        },
+        {
+          "exercise": "Dumbbell bench press",
+          "sets": 3,
+          "repMin": 6,
+          "repMax": 10,
+          "restSec": 150,
+          "tip": "Control the lowering and use the full range.",
+          "alternatives": [
+            "Dumbbell floor press",
+            "Push-ups"
+          ]
+        },
+        {
+          "exercise": "Seated cable row",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 120,
+          "tip": "Pull elbows back without leaning.",
+          "alternatives": [
+            "One-arm dumbbell row"
+          ]
+        },
+        {
+          "exercise": "Dumbbell Romanian deadlift",
+          "sets": 2,
+          "repMin": 8,
+          "repMax": 10,
+          "restSec": 120,
+          "tip": "Push hips back, keep the weights close to your legs.",
+          "alternatives": [
+            "Barbell Romanian deadlift"
+          ]
+        },
+        {
+          "exercise": "Cable lateral raise",
+          "sets": 2,
+          "repMin": 12,
+          "repMax": 15,
+          "restSec": 75,
+          "tip": "Light weight, slow and controlled.",
+          "alternatives": [
+            "Dumbbell lateral raise"
+          ]
+        },
+        {
+          "exercise": "Pallof press",
+          "sets": 2,
+          "repMin": 10,
+          "repMax": 12,
+          "restSec": 60,
+          "perSide": true,
+          "tip": "Resist rotation and keep your torso still.",
+          "alternatives": [
+            "Suitcase carry",
+            "Side plank"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "strength-b",
+      "type": "strength",
+      "title": "Strength B",
+      "subtitle": "Single-leg strength, vertical push/pull",
+      "durationText": "55–60 min",
+      "infoNote": "Emphasis: single-leg strength, vertical pull/push and extra muscle development. Return after illness: weeks 1–2 do 2 sets per exercise at 3–4 reps in reserve, week 3 full sets at 3, week 4 at 2–3, week 5+ at 1–3. Increase weight only when all sets reach the top of the rep range with good form. Optional: superset triceps pushdowns with hammer curls.",
+      "warmup": [
+        {
+          "name": "Easy bike or brisk walk",
+          "durationSec": 240
+        },
+        {
+          "name": "Bodyweight squats",
+          "reps": 10
+        },
+        {
+          "name": "Hip hinges",
+          "reps": 8
+        },
+        {
+          "name": "Arm circles (each direction)",
+          "reps": 10
+        },
+        {
+          "name": "Band pull-aparts (or light cable face pulls)",
+          "reps": 10
+        },
+        {
+          "name": "2–3 build-up sets of the first exercise"
+        }
+      ],
+      "main": [
+        {
+          "exercise": "Dumbbell reverse lunge",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 8,
+          "restSec": 120,
+          "perSide": true,
+          "tip": "Step back with control and stay tall.",
+          "alternatives": [
+            "Split squat",
+            "Step-up"
+          ]
+        },
+        {
+          "exercise": "Lat pulldown",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 120,
+          "tip": "Pull to the upper chest, never behind the neck.",
+          "alternatives": [
+            "Straight-arm pulldown"
+          ]
+        },
+        {
+          "exercise": "Seated dumbbell shoulder press",
+          "sets": 3,
+          "repMin": 6,
+          "repMax": 10,
+          "restSec": 120,
+          "tip": "Keep the torso stable, do not lean back.",
+          "alternatives": [
+            "Arnold press"
+          ]
+        },
+        {
+          "exercise": "Lying leg curl",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 15,
+          "restSec": 90,
+          "tip": "Slow lowering, no swinging."
+        },
+        {
+          "exercise": "Machine chest press",
+          "sets": 2,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 120,
+          "tip": "Lighter second chest stimulus.",
+          "alternatives": [
+            "Push-ups"
+          ]
+        },
+        {
+          "exercise": "Cable triceps pushdown",
+          "sets": 2,
+          "repMin": 10,
+          "repMax": 15,
+          "restSec": 60,
+          "tip": "Elbows pinned to your sides."
+        },
+        {
+          "exercise": "Hammer curl",
+          "sets": 2,
+          "repMin": 10,
+          "repMax": 12,
+          "restSec": 60,
+          "tip": "No swinging, control the lowering."
+        }
+      ]
+    },
+    {
+      "id": "strength-c",
+      "type": "strength",
+      "title": "Strength C",
+      "subtitle": "General development, muscle building",
+      "durationText": "55–60 min",
+      "infoNote": "3-day plan only. Emphasis: posterior chain, chest, back, quads and rear delts. Use the barbell deadlift only when your technique is solid; start light.",
+      "warmup": [
+        {
+          "name": "Easy bike or brisk walk",
+          "durationSec": 240
+        },
+        {
+          "name": "Bodyweight squats",
+          "reps": 10
+        },
+        {
+          "name": "Hip hinges",
+          "reps": 8
+        },
+        {
+          "name": "Arm circles (each direction)",
+          "reps": 10
+        },
+        {
+          "name": "Band pull-aparts (or light cable face pulls)",
+          "reps": 10
+        },
+        {
+          "name": "2–3 build-up sets of the first exercise"
+        }
+      ],
+      "main": [
+        {
+          "exercise": "Barbell deadlift",
+          "sets": 3,
+          "repMin": 5,
+          "repMax": 6,
+          "restSec": 180,
+          "tip": "From the floor. Start light and keep technique strict.",
+          "alternatives": [
+            "Dumbbell Romanian deadlift"
+          ]
+        },
+        {
+          "exercise": "Machine chest press",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 120,
+          "alternatives": [
+            "Push-ups"
+          ]
+        },
+        {
+          "exercise": "Single-arm cable row",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 12,
+          "restSec": 90,
+          "perSide": true,
+          "alternatives": [
+            "One-arm dumbbell row"
+          ]
+        },
+        {
+          "exercise": "Leg extension",
+          "sets": 2,
+          "repMin": 12,
+          "repMax": 15,
+          "restSec": 75
+        },
+        {
+          "exercise": "Cable reverse fly",
+          "sets": 2,
+          "repMin": 12,
+          "repMax": 15,
+          "restSec": 75,
+          "alternatives": [
+            "Dumbbell reverse fly"
+          ]
+        },
+        {
+          "exercise": "Cable biceps curl",
+          "sets": 2,
+          "repMin": 10,
+          "repMax": 15,
+          "restSec": 60
+        },
+        {
+          "exercise": "Dead bug",
+          "sets": 2,
+          "repMin": 10,
+          "repMax": 10,
+          "restSec": 60,
+          "perSide": true,
+          "tip": "Low back stays on the floor."
+        }
+      ]
+    },
+    {
+      "id": "easy-run",
+      "type": "cardio",
+      "title": "Easy run",
+      "subtitle": "Conversational pace",
+      "durationText": "30–40 min",
+      "infoNote": "Easy pace: you can speak full sentences. Build distance and intensity gradually and skip heavy calf work while the calf is sensitive.",
+      "cardio": {
+        "variant": "run",
+        "durationMin": 35,
+        "distanceKm": 5
+      }
+    },
+    {
+      "id": "mobility-rest",
+      "type": "mobility",
+      "title": "Rest / mobility",
+      "subtitle": "10–15 min",
+      "durationText": "10–15 min",
+      "infoNote": "Support movement quality. This is not an extra workout.",
+      "main": [
+        {
+          "name": "Ankle mobility",
+          "durationSec": 60,
+          "perSide": true
+        },
+        {
+          "name": "Hip mobility",
+          "durationSec": 120
+        },
+        {
+          "name": "Thoracic rotations",
+          "durationSec": 120
+        },
+        {
+          "name": "Shoulder mobility",
+          "durationSec": 120
+        },
+        {
+          "name": "Dynamic hamstring mobility",
+          "durationSec": 120
+        }
+      ]
+    },
+    {
+      "id": "mobility-light",
+      "type": "mobility",
+      "title": "Light mobility",
+      "subtitle": "10–15 min",
+      "durationText": "10–15 min",
+      "infoNote": "Recover for the new week.",
+      "main": [
+        {
+          "name": "Ankle mobility",
+          "durationSec": 60,
+          "perSide": true
+        },
+        {
+          "name": "Hip mobility",
+          "durationSec": 120
+        },
+        {
+          "name": "Thoracic rotations",
+          "durationSec": 120
+        },
+        {
+          "name": "Shoulder mobility",
+          "durationSec": 120
+        },
+        {
+          "name": "Dynamic hamstring mobility",
+          "durationSec": 120
+        }
+      ]
+    }
+  ],
+  "schedules": {
+    "2-day": [
+      "muay-thai-1",
+      "strength-a",
+      "muay-thai-2",
+      "easy-run",
+      "mobility-rest",
+      "strength-b",
+      "mobility-light"
+    ],
+    "3-day": [
+      "muay-thai-1",
+      "strength-a",
+      "muay-thai-2",
+      "strength-b",
+      "rest",
+      "strength-c",
+      "easy-run"
+    ]
+  }
+}

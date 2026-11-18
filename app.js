@@ -3260,6 +3260,13 @@
     document.getElementById('btn-prog-export').onclick = () => {
       exportActiveProgram();
     };
+    const btnImpBuiltin = document.getElementById('btn-prog-import-builtin');
+    if (btnImpBuiltin) {
+      btnImpBuiltin.onclick = async () => {
+        await importBuiltinMuayThaiProgram(true);
+        renderProgramsSheetList();
+      };
+    }
     document.getElementById('btn-prog-download-example').onclick = () => {
       downloadExampleProgramFile();
     };
@@ -3514,6 +3521,89 @@
     document.execCommand('copy');
     document.body.removeChild(ta);
     showToast('Copied format instructions');
+  }
+
+  async function fetchBuiltinProgramJson() {
+    try {
+      const res = await fetch('./data/programs/muaythai-strength-v1.json');
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (e) {}
+    return BUILTIN_EXAMPLE_PROGRAM;
+  }
+
+  async function importBuiltinMuayThaiProgram(activate = true) {
+    const existing = (state.data.programs || []).find(p => p && p.name === 'Muay Thai + Strength v1');
+    if (existing) {
+      if (activate) {
+        await StorageService.switchProgram(existing.id);
+        state.data = await StorageService.getState();
+        updateActiveProgramLabel();
+        renderTemplatesList();
+        renderDayStrip();
+        renderSessionView();
+        showToast('Activated "Muay Thai + Strength v1"');
+      }
+      return existing;
+    }
+
+    const json = await fetchBuiltinProgramJson();
+    const created = await StorageService.importProgram(json, { activate });
+    state.data = await StorageService.getState();
+    updateActiveProgramLabel();
+    renderTemplatesList();
+    renderDayStrip();
+    renderSessionView();
+    if (activate) showToast(`Activated "${created.name}"`);
+    return created;
+  }
+
+  async function ensureBuiltinProgramOnStartup() {
+    if (!state.data.settings) state.data.settings = {};
+    const existing = (state.data.programs || []).find(p => p && p.name === 'Muay Thai + Strength v1');
+    const prevProgramId = state.data.activeProgramId || 'default-program';
+
+    // Always import built-in program via the normal import path and activate it on first install
+    let builtinProg = existing;
+    if (!builtinProg) {
+      builtinProg = await StorageService.importProgram(BUILTIN_EXAMPLE_PROGRAM, { activate: true });
+      state.data = await StorageService.getState();
+      updateActiveProgramLabel();
+      renderDayStrip();
+      renderSessionView();
+    }
+
+    if (!state.data.settings.builtinV1PromptHandled) {
+      const banner = document.getElementById('sheet-new-program-banner');
+      const btnActivate = document.getElementById('btn-new-prog-activate');
+      const btnLater = document.getElementById('btn-new-prog-later');
+      if (banner && btnActivate && btnLater) {
+        const closeBanner = () => {
+          banner.classList.remove('open');
+          document.body.style.overflow = '';
+        };
+        btnActivate.onclick = async () => {
+          state.data.settings.builtinV1PromptHandled = true;
+          await importBuiltinMuayThaiProgram(true);
+          await saveState();
+          closeBanner();
+        };
+        btnLater.onclick = async () => {
+          state.data.settings.builtinV1PromptHandled = true;
+          if (prevProgramId && prevProgramId !== builtinProg?.id) {
+            await StorageService.switchProgram(prevProgramId);
+            state.data = await StorageService.getState();
+          }
+          await saveState();
+          updateActiveProgramLabel();
+          renderDayStrip();
+          renderSessionView();
+          closeBanner();
+        };
+        banner.classList.add('open');
+      }
+    }
   }
 
   function swapArrayItems(arr, i, j) {
@@ -4313,8 +4403,9 @@
       versionTag.textContent = `Training Planner ${APP_VERSION}`;
     }
 
-    // 6. Initial Render
+    // 6. Initial Render & Built-in Program Installation
     switchTab('plan');
+    ensureBuiltinProgramOnStartup();
   }
 
   function setupQuickAddInputs() {

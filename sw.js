@@ -1,5 +1,5 @@
 // bump CACHE_VERSION on every release
-const CACHE_VERSION = 'training-planner-v2.3c';
+const CACHE_VERSION = 'training-planner-v2.3b-p3';
 const CACHE_NAME = CACHE_VERSION;
 
 const APP_SHELL_ASSETS = [
@@ -9,6 +9,7 @@ const APP_SHELL_ASSETS = [
   './app.js',
   './storage.js',
   './data/plan.js',
+  './data/programs/muaythai-strength-v1.json',
   './manifest.webmanifest',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',

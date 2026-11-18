@@ -579,8 +579,21 @@
           <button id="btn-prog-export" class="btn-action-text" style="flex: 1;">Export program</button>
         </div>
         <div class="programs-sheet-footer" style="margin-top: 8px;">
+          <button id="btn-prog-import-builtin" class="btn-action-text" style="flex: 1; font-size: 12px;">Import built-in</button>
           <button id="btn-prog-download-example" class="btn-action-text" style="flex: 1; font-size: 12px;">Download example file</button>
           <button id="btn-prog-copy-instructions" class="btn-action-text" style="flex: 1; font-size: 12px;">Copy format instructions</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- First-Load New Program Available Prompt Sheet -->
+    <div id="sheet-new-program-banner" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="new-program-banner-title">
+      <div class="bottom-sheet confirm-sheet">
+        <h3 id="new-program-banner-title" class="sheet-title">New program available: Muay Thai + Strength v1</h3>
+        <p style="margin-top: 8px; color: var(--text-muted); font-size: 13px;">2-day &amp; 3-day Muay Thai + Strength split with Easy run and mobility.</p>
+        <div style="display: flex; gap: var(--space-2); margin-top: var(--space-4);">
+          <button id="btn-new-prog-later" class="btn-action-text" style="flex: 1;">Later</button>
+          <button id="btn-new-prog-activate" class="btn-primary-action" style="flex: 1;">Activate</button>
         </div>
       </div>
     </div>
