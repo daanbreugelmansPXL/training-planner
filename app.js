@@ -8,7 +8,7 @@
   'use strict';
 
   // Application Version
-  const APP_VERSION = 'v2.3b';
+  const APP_VERSION = 'v2.4';
 
   // Day Name Constants
   const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -695,6 +695,7 @@
     container.innerHTML = `
       <div class="session-header">
         <div class="session-header-block">
+          <span class="session-type-pill">${getSessionTypeLabel(sessType)}</span>
           <h1 class="session-main-name">${title}</h1>
           ${subtitleLineText ? `<div class="session-subtitle-line">${subtitleLineText}</div>` : ''}
         </div>
@@ -1475,6 +1476,12 @@
 
           <!-- Sets Table -->
           <div class="set-list">
+            <div class="set-header-row">
+              <span>Set</span>
+              <span>kg</span>
+              <span>Reps</span>
+              <span>✓</span>
+            </div>
             ${sets.map((s, sIdx) => {
               const isOverridden = s.kg !== null && s.kg !== undefined && s.kg !== exLog.weightKg;
               const displayKg = s.kg !== null && s.kg !== undefined ? s.kg : (weightVal || '—');
@@ -1497,12 +1504,15 @@
 
           <!-- Set Controls -->
           <div class="set-controls-row">
-            <button class="set-btn-link" data-add-set="${exId}">+ Set</button>
-            ${sets.length > 1 ? `<button class="set-btn-link" data-remove-set="${exId}">- Remove set</button>` : ''}
+            <div class="set-controls-left">
+              <button class="set-btn-link" data-add-set="${exId}">+ Set</button>
+              ${sets.length > 1 ? `<button class="set-btn-link" data-remove-set="${exId}">- Remove set</button>` : ''}
+            </div>
+            <button class="set-btn-link" data-toggle-note="${exId}">+ Note</button>
           </div>
 
           <!-- Exercise Note Line -->
-          <div class="exercise-note-line">
+          <div class="exercise-note-line ${(exLog.note || pinnedNote) ? 'open' : ''}">
             <input type="text" class="input-exercise-note" placeholder="Exercise note..." value="${exLog.note || ''}" data-exercise-id="${exId}">
             <label class="pin-note-label">
               <input type="checkbox" ${pinnedNote ? 'checked' : ''} data-pin-note="${exId}">
@@ -1812,8 +1822,16 @@
         });
       }
 
-      // Exercise note input
+      // Exercise note toggle & input
+      const toggleNoteBtn = block.querySelector('[data-toggle-note]');
+      const noteLineEl = block.querySelector('.exercise-note-line');
       const exNoteInput = block.querySelector('.input-exercise-note');
+      if (toggleNoteBtn && noteLineEl) {
+        toggleNoteBtn.addEventListener('click', () => {
+          noteLineEl.classList.add('open');
+          if (exNoteInput) exNoteInput.focus();
+        });
+      }
       if (exNoteInput) {
         exNoteInput.addEventListener('input', () => {
           exLog.note = exNoteInput.value;
@@ -2255,6 +2273,16 @@
   function renderTemplatesWeekView() {
     const listEl = document.getElementById('templates-week-list');
     if (!listEl) return;
+
+    const defaultSplit = getDefaultPlanVariant();
+    const btnDef3 = document.getElementById('btn-default-split-3day');
+    const btnDef2 = document.getElementById('btn-default-split-2day');
+    if (btnDef3 && btnDef2) {
+      btnDef3.classList.toggle('active', defaultSplit === '3-day');
+      btnDef3.setAttribute('aria-checked', defaultSplit === '3-day' ? 'true' : 'false');
+      btnDef2.classList.toggle('active', defaultSplit === '2-day');
+      btnDef2.setAttribute('aria-checked', defaultSplit === '2-day' ? 'true' : 'false');
+    }
 
     const variant = state.templatesWeekVariant || '3-day';
     const btn3 = document.getElementById('btn-tpl-week-3day');
@@ -3253,6 +3281,13 @@
     if (btnClose) btnClose.onclick = close;
     sheet.onclick = (e) => { if (e.target === sheet) close(); };
 
+    const btnNewProg = document.getElementById('btn-prog-new');
+    if (btnNewProg) {
+      btnNewProg.onclick = () => {
+        close();
+        openCreateProgramSheet();
+      };
+    }
     document.getElementById('btn-prog-open-import').onclick = () => {
       close();
       openImportProgramSheet();
@@ -3374,6 +3409,87 @@
         );
       });
     });
+  }
+
+  function openCreateProgramSheet() {
+    const sheet = document.getElementById('sheet-create-program');
+    const btnClose = document.getElementById('btn-close-create-program');
+    const nameInp = document.getElementById('input-new-prog-name');
+    const btnSplit3 = document.getElementById('btn-new-prog-split-3day');
+    const btnSplit2 = document.getElementById('btn-new-prog-split-2day');
+    const btnModeBlank = document.getElementById('btn-new-prog-mode-blank');
+    const btnModeCopy = document.getElementById('btn-new-prog-mode-copy');
+    const btnCancel = document.getElementById('btn-create-prog-cancel');
+    const btnConfirm = document.getElementById('btn-create-prog-confirm');
+    if (!sheet) return;
+
+    let selectedSplit = getDefaultPlanVariant();
+    let copyCurrent = false;
+
+    if (nameInp) nameInp.value = '';
+
+    const syncUi = () => {
+      if (btnSplit3 && btnSplit2) {
+        btnSplit3.classList.toggle('active', selectedSplit === '3-day');
+        btnSplit3.setAttribute('aria-checked', selectedSplit === '3-day' ? 'true' : 'false');
+        btnSplit2.classList.toggle('active', selectedSplit === '2-day');
+        btnSplit2.setAttribute('aria-checked', selectedSplit === '2-day' ? 'true' : 'false');
+      }
+      if (btnModeBlank && btnModeCopy) {
+        btnModeBlank.classList.toggle('active', !copyCurrent);
+        btnModeCopy.classList.toggle('active', copyCurrent);
+      }
+    };
+    syncUi();
+
+    const close = () => {
+      sheet.classList.remove('open');
+      document.body.style.overflow = '';
+    };
+    if (btnClose) btnClose.onclick = close;
+    if (btnCancel) btnCancel.onclick = close;
+    sheet.onclick = (e) => { if (e.target === sheet) close(); };
+
+    if (btnSplit3) btnSplit3.onclick = () => { selectedSplit = '3-day'; syncUi(); };
+    if (btnSplit2) btnSplit2.onclick = () => { selectedSplit = '2-day'; syncUi(); };
+    if (btnModeBlank) btnModeBlank.onclick = () => { copyCurrent = false; syncUi(); };
+    if (btnModeCopy) {
+      btnModeCopy.onclick = () => {
+        copyCurrent = true;
+        if (nameInp && !nameInp.value.trim()) {
+          const activeProg = StorageService.getActiveProgram(state.data);
+          if (activeProg && activeProg.name) {
+            nameInp.value = `${activeProg.name} (Copy)`;
+          }
+        }
+        syncUi();
+      };
+    }
+
+    if (btnConfirm) {
+      btnConfirm.onclick = async () => {
+        const rawName = (nameInp?.value || '').trim() || (copyCurrent ? 'Copied Program' : 'New Program');
+        const created = await StorageService.createProgram({
+          name: rawName,
+          defaultVariant: selectedSplit,
+          copyCurrent,
+          activate: true
+        });
+        state.data = await StorageService.getState();
+        state.templatesWeekVariant = created.defaultVariant || selectedSplit;
+        close();
+        updateActiveProgramLabel();
+        switchTab('templates');
+        setTemplatesViewMode('sessions');
+        renderDayStrip();
+        renderSessionView();
+        showToast(`Created & activated "${created.name}"`);
+      };
+    }
+
+    sheet.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    if (nameInp) setTimeout(() => nameInp.focus(), 50);
   }
 
   function openImportProgramSheet() {
@@ -3751,12 +3867,21 @@
     const gridEl = document.getElementById('overview-consistency-grid');
     if (!gridEl) return;
 
-    const cols = [];
+    const dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const dayColHtml = `
+      <div class="grid-day-labels-col" aria-hidden="true">
+        <span class="grid-col-label">&nbsp;</span>
+        ${dayLetters.map(l => `<div class="grid-day-label">${l}</div>`).join('')}
+      </div>
+    `;
+
+    const cols = [dayColHtml];
     for (let wOffset = -7; wOffset <= 0; wOffset++) {
       const isoW = shiftIsoWeek(stats.todayIsoWeek, wOffset);
       const { weekNumber } = parseIsoWeek(isoW);
       const dates = getWeekDates(isoW);
       const schedule = getWeekSchedule(isoW);
+      const isCurrentWeek = (wOffset === 0);
 
       const dotsHtml = dates.map((d, dIdx) => {
         const dKey = toLocalDateKey(d);
@@ -3786,7 +3911,7 @@
 
       cols.push(`
         <div class="grid-week-col">
-          <span class="grid-col-label">W${weekNumber}</span>
+          <span class="grid-col-label ${isCurrentWeek ? 'current' : ''}">W${weekNumber}</span>
           ${dotsHtml}
         </div>
       `);
@@ -4316,6 +4441,32 @@
       btnNewSession.addEventListener('click', () => {
         unlockAudioContext();
         openNewSessionSheet();
+      });
+    }
+
+    // Set default split toggle in Week schedule editor (3-day | 2-day)
+    const setDefaultSplit = (newDefault) => {
+      state.data.defaultVariant = newDefault;
+      const activeProg = StorageService.getActiveProgram(state.data);
+      if (activeProg) activeProg.defaultVariant = newDefault;
+      saveState();
+      renderTemplatesWeekView();
+      renderDayStrip();
+      renderSessionView();
+      showToast(`Default split set to ${newDefault}`);
+    };
+    const btnDefSplit3 = document.getElementById('btn-default-split-3day');
+    const btnDefSplit2 = document.getElementById('btn-default-split-2day');
+    if (btnDefSplit3) {
+      btnDefSplit3.addEventListener('click', () => {
+        unlockAudioContext();
+        setDefaultSplit('3-day');
+      });
+    }
+    if (btnDefSplit2) {
+      btnDefSplit2.addEventListener('click', () => {
+        unlockAudioContext();
+        setDefaultSplit('2-day');
       });
     }
 

@@ -1077,6 +1077,9 @@ const StorageService = {
         if (state.schedules) {
           activeProg.current.schedules = JSON.parse(JSON.stringify(state.schedules));
         }
+        if (state.defaultVariant === '2-day' || state.defaultVariant === '3-day') {
+          activeProg.defaultVariant = state.defaultVariant;
+        }
       }
     }
     this._cache = state;
@@ -1428,6 +1431,95 @@ const StorageService = {
   },
 
   /**
+   * Create a new blank program or duplicate the active program inside state.programs
+   */
+  async createProgram(opts = {}) {
+    const state = await this.getState();
+    const now = new Date().toISOString();
+    if (!Array.isArray(state.programs)) state.programs = [];
+
+    const rawName = String(opts.name || 'Custom Program').trim().slice(0, 60) || 'Custom Program';
+    let finalName = rawName;
+    const existingNames = new Set(state.programs.map(p => p && p.name));
+    if (existingNames.has(finalName)) {
+      let n = 2;
+      while (existingNames.has(`${rawName} (${n})`)) n++;
+      finalName = `${rawName} (${n})`;
+    }
+
+    const defaultVariant = (opts.defaultVariant === '2-day' || opts.defaultVariant === '3-day')
+      ? opts.defaultVariant
+      : (state.defaultVariant || '3-day');
+    const copyCurrent = !!opts.copyCurrent;
+    const activeProg = this.getActiveProgram(state);
+
+    let sessionsMap;
+    let schedules;
+
+    if (copyCurrent) {
+      const srcSessions = state.templates || activeProg?.current?.sessions || createSeedData().templates;
+      const srcSchedules = state.schedules || activeProg?.current?.schedules || createSeedData().schedules;
+      sessionsMap = JSON.parse(JSON.stringify(srcSessions));
+      schedules = JSON.parse(JSON.stringify(srcSchedules));
+    } else {
+      sessionsMap = {
+        rest: {
+          id: 'rest',
+          type: 'rest',
+          kind: 'rest',
+          title: 'Rest',
+          name: 'Rest',
+          shortTitle: 'Rest',
+          subtitle: 'Recovery',
+          durationMin: 0,
+          durationDisplay: '',
+          durationText: '',
+          infoNote: 'Rest and recovery day.',
+          warmup: [],
+          main: [],
+          cooldown: [],
+          isBuiltIn: true,
+          updatedAt: now
+        }
+      };
+      schedules = {
+        '3-day': ['rest', 'rest', 'rest', 'rest', 'rest', 'rest', 'rest'],
+        '2-day': ['rest', 'rest', 'rest', 'rest', 'rest', 'rest', 'rest']
+      };
+    }
+
+    const progId = `${slugifyId(finalName, 'program')}-${Math.random().toString(36).substring(2, 6)}`;
+    const newProgram = {
+      id: progId,
+      name: finalName,
+      createdAt: now,
+      importedAt: now,
+      sourceVersion: 1,
+      defaultVariant,
+      baseline: {
+        sessions: JSON.parse(JSON.stringify(sessionsMap)),
+        schedules: JSON.parse(JSON.stringify(schedules))
+      },
+      current: {
+        sessions: JSON.parse(JSON.stringify(sessionsMap)),
+        schedules: JSON.parse(JSON.stringify(schedules))
+      }
+    };
+
+    state.programs.push(newProgram);
+
+    if (opts.activate !== false) {
+      state.activeProgramId = newProgram.id;
+      state.templates = JSON.parse(JSON.stringify(newProgram.current.sessions));
+      state.schedules = JSON.parse(JSON.stringify(newProgram.current.schedules));
+      state.defaultVariant = newProgram.defaultVariant;
+    }
+
+    await this.saveState(state);
+    return newProgram;
+  },
+
+  /**
    * Switch active program by ID
    */
   async switchProgram(programId) {
@@ -1761,9 +1853,29 @@ Short example:
       await this.saveState(validData);
       return validData;
     } else {
+      // Merge programs by ID (preserve existing programs and merge/add imported ones)
+      const progMap = new Map();
+      (current.programs || []).forEach(p => {
+        if (p && p.id) progMap.set(p.id, JSON.parse(JSON.stringify(p)));
+      });
+      (validData.programs || []).forEach(p => {
+        if (p && p.id) progMap.set(p.id, JSON.parse(JSON.stringify(p)));
+      });
+      const mergedPrograms = Array.from(progMap.values());
+      const preferredActiveId = validData.activeProgramId || current.activeProgramId;
+      const mergedActiveProgramId = mergedPrograms.some(p => p.id === preferredActiveId)
+        ? preferredActiveId
+        : (mergedPrograms[0]?.id || 'default-program');
+      const mergedDefaultVariant = (validData.defaultVariant === '2-day' || validData.defaultVariant === '3-day')
+        ? validData.defaultVariant
+        : (current.defaultVariant === '2-day' || current.defaultVariant === '3-day' ? current.defaultVariant : '3-day');
+
       // Merge
       const merged = {
         version: CURRENT_SCHEMA_VERSION,
+        programs: mergedPrograms,
+        activeProgramId: mergedActiveProgramId,
+        defaultVariant: mergedDefaultVariant,
         library: { ...current.library, ...(validData.library || {}) },
         templates: { ...current.templates, ...(validData.templates || {}) },
         schedules: validData.schedules
@@ -1772,6 +1884,8 @@ Short example:
         logs: { ...current.logs, ...(validData.logs || {}) },
         weeks: { ...current.weeks, ...(validData.weeks || {}) },
         settings: {
+          ...(current.settings || {}),
+          ...(validData.settings || {}),
           theme: validData.settings?.theme || current.settings?.theme || 'auto',
           lastBackup: now,
           updatedAt: now

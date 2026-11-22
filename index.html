@@ -113,6 +113,13 @@
 
           <!-- Week Schedule Editor View -->
           <div id="templates-week-view" style="display: none;">
+            <div class="templates-subbar" style="margin-bottom: var(--space-2);">
+              <span class="templates-subbar-label">Set default split</span>
+              <div class="week-variant-selector" role="radiogroup" aria-label="Set Default Split">
+                <button id="btn-default-split-3day" class="btn-plan-toggle active" role="radio" aria-checked="true">3-day</button>
+                <button id="btn-default-split-2day" class="btn-plan-toggle" role="radio" aria-checked="false">2-day</button>
+              </div>
+            </div>
             <div class="templates-subbar">
               <div class="week-variant-selector" role="radiogroup" aria-label="Edit Schedule Variant">
                 <button id="btn-tpl-week-3day" class="btn-plan-toggle active" role="radio" aria-checked="true">3-day</button>
@@ -257,6 +264,12 @@
             <!-- 8-week consistency grid -->
             <div class="progress-section-header">Consistency (Last 8 Weeks)</div>
             <div id="overview-consistency-grid" class="consistency-grid-8w"></div>
+            <div class="consistency-legend" aria-label="Consistency grid legend">
+              <span class="consistency-legend-item"><span class="dot-done"></span><span>Done</span></span>
+              <span class="consistency-legend-item"><span class="dot-missed"></span><span>Missed</span></span>
+              <span class="consistency-legend-item"><span class="dot-planned"></span><span>Planned</span></span>
+              <span class="consistency-legend-item"><span class="dot-rest"></span><span>Rest</span></span>
+            </div>
 
             <!-- Compact exercise list -->
             <div class="progress-section-header">Exercises</div>
@@ -374,7 +387,7 @@
           </div>
 
           <div style="margin-top: var(--space-4); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px;">
-            <span class="app-version-tag" style="font-size: 11px; color: var(--text-muted); letter-spacing: 0.05em;">Training Planner v2.3b</span>
+            <span class="app-version-tag" style="font-size: 11px; color: var(--text-muted); letter-spacing: 0.05em;">Training Planner v2.4</span>
             <span class="app-credit-tag" style="font-size: 12px; color: var(--text-dim); text-align: center;">Built by Daan Breugelmans with Antigravity</span>
           </div>
         </div>
@@ -575,6 +588,7 @@
         </div>
         <div id="programs-list-container" class="programs-list-container"></div>
         <div class="programs-sheet-footer">
+          <button id="btn-prog-new" class="btn-action-text" style="flex: 1; color: var(--accent); font-weight: 700;">+ New program</button>
           <button id="btn-prog-open-import" class="btn-action-text" style="flex: 1;">Import program</button>
           <button id="btn-prog-export" class="btn-action-text" style="flex: 1;">Export program</button>
         </div>
@@ -582,6 +596,43 @@
           <button id="btn-prog-import-builtin" class="btn-action-text" style="flex: 1; font-size: 12px;">Import built-in</button>
           <button id="btn-prog-download-example" class="btn-action-text" style="flex: 1; font-size: 12px;">Download example file</button>
           <button id="btn-prog-copy-instructions" class="btn-action-text" style="flex: 1; font-size: 12px;">Copy format instructions</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Create New Program Bottom Sheet -->
+    <div id="sheet-create-program" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="create-program-sheet-title">
+      <div class="bottom-sheet">
+        <div class="sheet-header">
+          <h3 id="create-program-sheet-title" class="sheet-title">New Program</h3>
+          <button id="btn-close-create-program" class="btn-action-text">✕</button>
+        </div>
+        <div class="import-program-body">
+          <div class="editor-field-row">
+            <label class="editor-field-label" for="input-new-prog-name">Program name</label>
+            <input type="text" id="input-new-prog-name" class="input-quick-add" maxlength="60" placeholder="e.g. Summer Hypertrophy">
+          </div>
+
+          <div class="editor-field-row" style="margin-top: 8px;">
+            <span class="editor-field-label">Default split</span>
+            <div class="week-variant-selector" role="radiogroup" aria-label="New Program Default Split" style="align-self: flex-start;">
+              <button id="btn-new-prog-split-3day" type="button" class="btn-plan-toggle active" role="radio" aria-checked="true">3-day</button>
+              <button id="btn-new-prog-split-2day" type="button" class="btn-plan-toggle" role="radio" aria-checked="false">2-day</button>
+            </div>
+          </div>
+
+          <div class="editor-field-row" style="margin-top: 8px;">
+            <span class="editor-field-label">Starting point</span>
+            <div style="display: flex; gap: 8px;">
+              <button id="btn-new-prog-mode-blank" type="button" class="btn-action-text active" style="flex: 1; height: 38px;">Start from blank</button>
+              <button id="btn-new-prog-mode-copy" type="button" class="btn-action-text" style="flex: 1; height: 38px;">Copy current program</button>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 8px; margin-top: 16px;">
+            <button id="btn-create-prog-cancel" type="button" class="btn-action-text" style="flex: 1; height: 42px;">Cancel</button>
+            <button id="btn-create-prog-confirm" type="button" class="btn-primary-action" style="flex: 1; min-height: 42px;">Create &amp; activate</button>
+          </div>
         </div>
       </div>
     </div>
