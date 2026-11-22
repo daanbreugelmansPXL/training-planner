@@ -6,31 +6,35 @@
    ========================================================================== */
 
 :root {
-  /* Colors - Dark Theme ("Combat Minimal" Default) */
-  --bg: #09090B;
-  --bg-surface: #141417;
-  --bg-elevated: #1E1E22;
-  --line-subtle: #1F1F24;
-  --line-hairline: #2B2B32;
-  --line-strong: #3F3F48;
+  /* Colors - Dark Theme ("Precision Editorial" Default) */
+  --bg: #08080A;
+  --bg-surface: #121215;
+  --bg-elevated: #1C1C21;
+  --line-subtle: rgba(255, 255, 255, 0.06);
+  --line-hairline: rgba(255, 255, 255, 0.10);
+  --line-strong: rgba(255, 255, 255, 0.20);
 
-  --text: #F4F4F6;
-  --text-muted: #93939E;
-  --text-dim: #5A5A66;
+  --text: #F5F5F7;
+  --text-muted: #8E8E96;
+  --text-dim: #5A5A63;
 
-  /* Accent: Signal Red (Primary CTA & Active Energy) */
-  --accent: #E5322D;
-  --accent-subtle: rgba(229, 50, 45, 0.14);
-  --accent-muted: rgba(229, 50, 45, 0.14);
+  /* Accent: Refined Crimson */
+  --accent: #E12D39;
+  --accent-subtle: rgba(225, 45, 57, 0.14);
+  --accent-muted: rgba(225, 45, 57, 0.14);
   --accent-text: #FFFFFF;
 
-  /* Semantic: Completed / Done Green */
-  --success: #2EA063;
-  --success-subtle: rgba(46, 160, 99, 0.14);
+  /* High-Contrast Editorial Primary Button Tokens */
+  --btn-primary-bg: #E12D39;
+  --btn-primary-text: #0A0A0B;
+
+  /* Frosted Chrome & Card Depth */
+  --chrome-bg: rgba(8, 8, 10, 0.82);
+  --card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 
   /* Geometry & Metrics */
   --radius-sm: 8px;
-  --radius-md: 12px;
+  --radius-md: 14px;
   --radius-full: 9999px;
   --space-1: 4px;
   --space-2: 8px;
@@ -60,44 +64,50 @@
 body.theme-light {
   --bg: #F5F5F7;
   --bg-surface: #FFFFFF;
-  --bg-elevated: #EAEAEF;
-  --line-subtle: #E5E5EA;
-  --line-hairline: #D8D8E0;
-  --line-strong: #A8A8B3;
+  --bg-elevated: #EBEBF0;
+  --line-subtle: rgba(0, 0, 0, 0.06);
+  --line-hairline: rgba(0, 0, 0, 0.10);
+  --line-strong: rgba(0, 0, 0, 0.22);
 
   --text: #111113;
   --text-muted: #6C6C75;
   --text-dim: #8E8E98;
 
-  --accent: #E5322D;
-  --accent-subtle: rgba(229, 50, 45, 0.12);
-  --accent-muted: rgba(229, 50, 45, 0.12);
+  --accent: #D92632;
+  --accent-subtle: rgba(217, 38, 50, 0.12);
+  --accent-muted: rgba(217, 38, 50, 0.12);
   --accent-text: #FFFFFF;
 
-  --success: #238651;
-  --success-subtle: rgba(35, 134, 81, 0.12);
+  --btn-primary-bg: #E12D39;
+  --btn-primary-text: #FFFFFF;
+
+  --chrome-bg: rgba(245, 245, 247, 0.84);
+  --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
 @media (prefers-color-scheme: light) {
   body.theme-auto {
     --bg: #F5F5F7;
     --bg-surface: #FFFFFF;
-    --bg-elevated: #EAEAEF;
-    --line-subtle: #E5E5EA;
-    --line-hairline: #D8D8E0;
-    --line-strong: #A8A8B3;
+    --bg-elevated: #EBEBF0;
+    --line-subtle: rgba(0, 0, 0, 0.06);
+    --line-hairline: rgba(0, 0, 0, 0.10);
+    --line-strong: rgba(0, 0, 0, 0.22);
 
     --text: #111113;
     --text-muted: #6C6C75;
     --text-dim: #8E8E98;
 
-    --accent: #E5322D;
-    --accent-subtle: rgba(229, 50, 45, 0.12);
-    --accent-muted: rgba(229, 50, 45, 0.12);
+    --accent: #D92632;
+    --accent-subtle: rgba(217, 38, 50, 0.12);
+    --accent-muted: rgba(217, 38, 50, 0.12);
     --accent-text: #FFFFFF;
 
-    --success: #238651;
-    --success-subtle: rgba(35, 134, 81, 0.12);
+    --btn-primary-bg: #111113;
+    --btn-primary-text: #FFFFFF;
+
+    --chrome-bg: rgba(245, 245, 247, 0.84);
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   }
 }
 
@@ -168,7 +178,9 @@ textarea {
 /* Header */
 .app-header {
   width: 100%;
-  background-color: var(--bg);
+  background-color: var(--chrome-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--line-subtle);
   padding-top: var(--safe-top);
   padding-left: var(--space-4);
@@ -271,7 +283,9 @@ textarea {
 .btn-icon svg {
   width: 20px;
   height: 20px;
-  stroke-width: 1.5;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   stroke: currentColor;
   fill: none;
 }
@@ -304,6 +318,38 @@ textarea {
 
 .view-pane.active {
   display: block;
+  animation: fadeLift 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#session-container.fade-lift {
+  animation: fadeLift 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fadeLift {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes checkPop {
+  0% {
+    transform: scale(0.85);
+  }
+  55% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.pop-check {
+  animation: checkPop 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ==========================================================================
@@ -410,7 +456,11 @@ textarea {
   border-radius: var(--radius-sm);
   background-color: transparent;
   cursor: pointer;
-  transition: border-color var(--ease), background var(--ease);
+  transition: border-color var(--ease), background var(--ease), transform 110ms ease;
+}
+
+.day-pill:active {
+  transform: scale(0.975);
 }
 
 .day-pill:hover {
@@ -459,8 +509,8 @@ textarea {
 }
 
 .day-pill-dot.done {
-  background-color: var(--success);
-  border-color: var(--success);
+  background-color: var(--accent);
+  border-color: var(--accent);
 }
 
 .day-pill-dot.partial {
@@ -469,14 +519,14 @@ textarea {
 }
 
 /* ==========================================================================
-   Session Header & Overview (Clean, Spacious, Pill Controls)
+   Session Header & Overview (Precision Editorial Typography & Spacing)
    ========================================================================== */
 .session-header {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-bottom: var(--space-3);
-  margin-bottom: var(--space-3);
+  gap: 12px;
+  padding-bottom: 4px;
+  margin-bottom: 20px;
 }
 
 .session-header-block {
@@ -490,22 +540,27 @@ textarea {
 .session-type-pill {
   display: inline-flex;
   align-items: center;
-  font-size: 10px;
+  gap: 6px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
-  padding: 3px 8px;
-  border-radius: var(--radius-full);
-  background-color: var(--bg-elevated);
-  color: var(--text-muted);
+  letter-spacing: 0.1em;
+  color: var(--accent);
   margin-bottom: 6px;
+  line-height: 1.2;
+}
+
+.session-type-pill .kicker-sep,
+.session-type-pill .kicker-dur {
+  color: var(--text-muted);
+  font-weight: 600;
 }
 
 .session-main-name {
-  font-size: clamp(1.35rem, 5.5vw, 1.75rem);
+  font-size: clamp(1.4rem, 5.5vw, 1.8rem);
   font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
   color: var(--text);
   margin: 0;
   min-width: 0;
@@ -517,7 +572,7 @@ textarea {
   font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
-  margin-top: 4px;
+  margin-top: 5px;
   line-height: 1.35;
 }
 
@@ -533,20 +588,6 @@ textarea {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.elapsed-timer-badge {
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--accent);
-  background: var(--accent-subtle);
-  border: 1px solid rgba(229, 50, 45, 0.25);
-  border-radius: var(--radius-sm);
-  padding: 5px 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
 }
 
 .btn-action-text {
@@ -624,13 +665,79 @@ textarea {
   padding: 12px 14px;
   background-color: var(--bg-surface);
   border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   margin-top: 4px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .info-row-content.open {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.info-note-p {
+  margin: 0;
+}
+
+.info-note-label {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.info-note-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.info-note-li {
+  margin: 0;
+}
+
+/* Compact 2x2 Cardio Metrics Surface Card */
+.cardio-metrics-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--line-subtle);
+  box-shadow: var(--card-shadow);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+}
+
+.cardio-metric-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cardio-metric-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.cardio-pace-display {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background-color: rgba(255, 255, 255, 0.02);
+  border: 1px dashed var(--line-hairline);
+  border-radius: var(--radius-sm);
+  padding: 0 8px;
 }
 
 /* ==========================================================================
@@ -639,9 +746,10 @@ textarea {
 .collapsible-row {
   background-color: var(--bg-surface);
   border: 1px solid var(--line-subtle);
+  box-shadow: var(--card-shadow);
   border-radius: var(--radius-md);
-  padding: 0 14px;
-  margin-bottom: 12px;
+  padding: 0 16px;
+  margin-bottom: 20px;
 }
 
 .collapsible-row-header {
@@ -663,7 +771,9 @@ textarea {
 .chevron-icon {
   width: 16px;
   height: 16px;
-  stroke-width: 1.5;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   stroke: currentColor;
   fill: none;
   transition: transform var(--ease);
@@ -693,6 +803,11 @@ textarea {
   color: var(--text);
   cursor: pointer;
   min-height: 40px;
+  transition: transform 110ms ease;
+}
+
+.check-item:active {
+  transform: scale(0.975);
 }
 
 .check-item.done {
@@ -710,18 +825,21 @@ textarea {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: background-color var(--ease), border-color var(--ease);
 }
 
 .check-item.done .check-square {
-  background-color: var(--success);
-  border-color: var(--success);
+  background-color: var(--accent);
+  border-color: var(--accent);
   color: #FFFFFF;
 }
 
 .check-square svg {
   width: 14px;
   height: 14px;
-  stroke-width: 2.2;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   stroke: currentColor;
   fill: none;
 }
@@ -732,12 +850,13 @@ textarea {
 .exercises-container {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .exercise-block {
   background-color: var(--bg-surface);
   border: 1px solid var(--line-subtle);
+  box-shadow: var(--card-shadow);
   border-radius: var(--radius-md);
   padding: 16px;
   display: flex;
@@ -1006,6 +1125,11 @@ textarea {
   align-items: center;
   justify-content: center;
   color: var(--text-dim);
+  transition: transform 110ms ease;
+}
+
+.btn-set-check:active {
+  transform: scale(0.975);
 }
 
 .set-check-box {
@@ -1017,19 +1141,21 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all var(--ease);
+  transition: background-color var(--ease), border-color var(--ease), color var(--ease);
 }
 
 .btn-set-check.done .set-check-box {
-  background-color: var(--success);
-  border-color: var(--success);
+  background-color: var(--accent);
+  border-color: var(--accent);
   color: #FFFFFF;
 }
 
 .set-check-box svg {
   width: 16px;
   height: 16px;
-  stroke-width: 2.3;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   stroke: currentColor;
   fill: none;
 }
@@ -1127,64 +1253,6 @@ textarea {
 }
 
 /* ==========================================================================
-   Rest Timer (Docked compact hairline bar above bottom nav)
-   ========================================================================== */
-.rest-timer-docked {
-  position: fixed;
-  bottom: calc(var(--bottom-nav-h) + var(--safe-bottom));
-  left: 0;
-  right: 0;
-  background-color: var(--bg);
-  border-top: 1px solid var(--line-hairline);
-  border-bottom: 1px solid var(--line-subtle);
-  padding: var(--space-2) var(--space-4);
-  z-index: 40;
-  display: none;
-}
-
-.rest-timer-docked.active {
-  display: block;
-}
-
-.rest-timer-inner {
-  width: 100%;
-  max-width: var(--max-content-w);
-  margin-inline: auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.timer-countdown {
-  font-family: var(--font-mono);
-  font-size: 18px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--accent);
-}
-
-.timer-controls-group {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.btn-timer-action {
-  font-size: 12px;
-  font-weight: 700;
-  padding: 4px 8px;
-  border: 1px solid var(--line-hairline);
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  min-height: 32px;
-}
-
-.btn-timer-action:hover {
-  color: var(--text);
-  border-color: var(--line-strong);
-}
-
-/* ==========================================================================
    Bottom Navigation Bar (Phone)
    ========================================================================== */
 .bottom-tab-bar {
@@ -1194,7 +1262,9 @@ textarea {
   right: 0;
   height: calc(var(--bottom-nav-h) + var(--safe-bottom));
   padding-bottom: var(--safe-bottom);
-  background-color: var(--bg);
+  background-color: var(--chrome-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-top: 1px solid var(--line-subtle);
   display: flex;
   align-items: center;
@@ -1221,7 +1291,9 @@ textarea {
 .tab-btn svg {
   width: 18px;
   height: 18px;
-  stroke-width: 1.5;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   stroke: currentColor;
   fill: none;
 }
@@ -1237,9 +1309,6 @@ textarea {
   }
   .main-viewport {
     padding-bottom: 40px;
-  }
-  .rest-timer-docked {
-    bottom: 0;
   }
   .app-header,
   .day-strip-inner,
@@ -1702,7 +1771,9 @@ textarea {
 .bottom-sheet-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.75);
+  background-color: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   z-index: 100;
   display: none;
   align-items: flex-end;
@@ -1712,6 +1783,12 @@ textarea {
 
 .bottom-sheet-overlay.open {
   display: flex;
+  animation: fadeBackdrop 180ms ease;
+}
+
+@keyframes fadeBackdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .bottom-sheet {
@@ -1719,6 +1796,7 @@ textarea {
   max-width: var(--max-content-w);
   background-color: var(--bg-surface);
   border-top: 1px solid var(--line-hairline);
+  box-shadow: var(--card-shadow);
   border-radius: var(--radius-md) var(--radius-md) 0 0;
   padding: var(--space-4);
   padding-bottom: calc(var(--space-4) + var(--safe-bottom));
@@ -1728,7 +1806,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  animation: slideUp var(--ease);
+  animation: slideUp 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes slideUp {
@@ -1921,13 +1999,18 @@ textarea {
 .btn-primary-block {
   width: 100%;
   height: 44px;
-  background-color: var(--accent);
-  color: var(--accent-text);
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
   font-weight: 700;
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: transform 110ms ease, opacity 0.15s ease;
+}
+
+.btn-primary-block:active {
+  transform: scale(0.975);
 }
 
 /* ==========================================================================
@@ -2120,7 +2203,8 @@ textarea {
   align-items: center;
   justify-content: space-between;
   background: var(--bg-surface);
-  border: 1px solid var(--line-hairline);
+  border: 1px solid var(--line-subtle);
+  box-shadow: var(--card-shadow);
   border-radius: var(--radius-md);
   padding: 16px 20px;
   margin-bottom: 20px;
@@ -2203,7 +2287,8 @@ textarea {
   grid-template-columns: 18px repeat(8, 1fr);
   gap: 6px;
   background: var(--bg-surface);
-  border: 1px solid var(--line-hairline);
+  border: 1px solid var(--line-subtle);
+  box-shadow: var(--card-shadow);
   border-radius: var(--radius-md);
   padding: 12px 10px;
   margin-bottom: 8px;
@@ -2261,7 +2346,7 @@ textarea {
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: var(--success);
+  background: var(--accent);
   display: inline-block;
   flex-shrink: 0;
 }
@@ -2327,7 +2412,8 @@ textarea {
   display: flex;
   flex-direction: column;
   background: var(--bg-surface);
-  border: 1px solid var(--line-hairline);
+  border: 1px solid var(--line-subtle);
+  box-shadow: var(--card-shadow);
   border-radius: var(--radius-md);
   overflow: hidden;
 }
@@ -2402,11 +2488,11 @@ textarea {
 }
 
 /* ==========================================================================
-   Workout Lifecycle (Start, Finish, Skip, Rewards)
+   Workout Lifecycle (Finish, Skip, Rewards)
    ========================================================================== */
 .btn-primary-action {
-  background-color: var(--accent);
-  color: #fff;
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
   border: none;
   border-radius: var(--radius-sm);
   font-size: 15px;
@@ -2418,16 +2504,75 @@ textarea {
   justify-content: center;
   cursor: pointer;
   touch-action: manipulation;
-  transition: opacity 0.15s ease;
+  transition: transform 110ms ease, opacity 0.15s ease;
 }
 
 .btn-primary-action:active {
-  opacity: 0.85;
+  transform: scale(0.975);
+  opacity: 0.9;
 }
 
-.btn-start-workout-wrap,
-.session-start-wrap {
-  margin: 12px 0 16px;
+/* Template Editor Footer Action Bar */
+.editor-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: var(--space-5);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-subtle);
+}
+
+.btn-editor-reset {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  border: 1px solid var(--line-hairline);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin-right: auto;
+  transition: transform 110ms ease, color var(--ease), border-color var(--ease);
+}
+
+.btn-editor-reset:active {
+  transform: scale(0.975);
+}
+
+.btn-editor-reset:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.btn-editor-save {
+  height: 42px;
+  padding: 0 20px;
+  border-radius: var(--radius-sm);
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 110ms ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-editor-save:active {
+  transform: scale(0.975);
+}
+
+.btn-editor-save.is-saved {
+  background-color: var(--bg-elevated);
+  color: var(--text);
+  border-color: var(--accent);
 }
 
 /* In-Flow Session Completion Control (End of session content, never fixed/sticky) */
@@ -2443,27 +2588,34 @@ textarea {
 .btn-session-complete {
   flex: 1;
   height: 46px;
-  background-color: var(--accent);
-  color: var(--accent-text);
-  border: none;
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border: 1px solid transparent;
   border-radius: 10px;
   font-size: 15px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: transform 110ms ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .btn-session-complete.is-done {
-  background-color: var(--success-subtle);
-  color: var(--success);
-  border: 1px solid rgba(46, 160, 99, 0.3);
+  background-color: var(--bg-surface);
+  color: var(--text);
+  border-color: var(--line-hairline);
+}
+
+.btn-session-complete .done-check-accent {
+  color: var(--accent);
+  font-weight: 800;
 }
 
 .btn-session-complete:active {
-  opacity: 0.85;
+  transform: scale(0.975);
+  opacity: 0.9;
 }
 
 .btn-session-undo {
@@ -2481,26 +2633,6 @@ textarea {
 
 .btn-session-undo:hover {
   color: var(--text);
-}
-
-.btn-start-workout {
-  width: 100%;
-  height: 46px;
-  padding: 0 18px;
-  background-color: var(--accent);
-  color: #FFFFFF;
-  border: none;
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.btn-start-workout:active {
-  opacity: 0.85;
 }
 
 .completion-mt-prompt {
@@ -2557,15 +2689,19 @@ textarea {
   height: 60px;
   border-radius: 50%;
   display: block;
-  stroke-width: 3.5;
-  stroke: var(--success);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke: var(--accent);
 }
 
 .checkmark-circle {
   stroke-dasharray: 166;
   stroke-dashoffset: 166;
-  stroke-width: 3.5;
-  stroke: var(--success);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke: var(--accent);
   fill: none;
   animation: check-circle 0.3s cubic-bezier(0.65, 0, 0.45, 1) forwards;
 }
@@ -2574,8 +2710,10 @@ textarea {
   transform-origin: 50% 50%;
   stroke-dasharray: 48;
   stroke-dashoffset: 48;
-  stroke-width: 3.5;
-  stroke: var(--success);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke: var(--accent);
   fill: none;
   animation: check-tick 0.25s cubic-bezier(0.65, 0, 0.45, 1) 0.15s forwards;
 }
@@ -2592,6 +2730,23 @@ textarea {
   .checkmark-circle, .checkmark-check {
     animation: none;
     stroke-dashoffset: 0;
+  }
+  .view-pane.active,
+  #session-container.fade-lift,
+  .pop-check,
+  .bottom-sheet-overlay.open,
+  .bottom-sheet {
+    animation: none !important;
+  }
+  .day-pill:active,
+  .check-item:active,
+  .btn-set-check:active,
+  .btn-primary-action:active,
+  .btn-primary-block:active,
+  .btn-editor-reset:active,
+  .btn-editor-save:active,
+  .btn-session-complete:active {
+    transform: none !important;
   }
 }
 

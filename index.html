@@ -228,9 +228,10 @@
               </div>
             </div>
 
-            <!-- Reset Template Button (also accessible in "⋯" menu) -->
-            <div style="margin-top: var(--space-4); display: flex; justify-content: flex-end;">
-              <button id="btn-reset-template" class="btn-action-text" style="color: var(--accent);">Reset to default</button>
+            <!-- Template Editor Footer Action Bar -->
+            <div class="editor-footer-actions">
+              <button id="btn-reset-template" class="btn-editor-reset" type="button">Reset to default</button>
+              <button id="btn-save-template" class="btn-editor-save" type="button">Save changes</button>
             </div>
           </div>
         </div>
@@ -290,19 +291,6 @@
       </section>
 
     </main>
-
-    <!-- Rest Timer (Docked compact hairline bar above bottom nav) -->
-    <div id="docked-rest-timer" class="rest-timer-docked" role="region" aria-label="Rest Timer">
-      <div class="rest-timer-inner">
-        <span id="timer-digits" class="timer-countdown">02:00</span>
-        <div class="timer-controls-group">
-          <button id="btn-timer-sub15" class="btn-timer-action">-15s</button>
-          <button id="btn-timer-toggle" class="btn-timer-action">Pause</button>
-          <button id="btn-timer-add15" class="btn-timer-action">+15s</button>
-          <button id="btn-timer-skip" class="btn-timer-action" style="color: var(--text);">Skip</button>
-        </div>
-      </div>
-    </div>
 
     <!-- Bottom Navigation Bar (Phone) -->
     <nav class="bottom-tab-bar" aria-label="Mobile Navigation">
@@ -387,7 +375,7 @@
           </div>
 
           <div style="margin-top: var(--space-4); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px;">
-            <span class="app-version-tag" style="font-size: 11px; color: var(--text-muted); letter-spacing: 0.05em;">Training Planner v2.4</span>
+            <span class="app-version-tag" style="font-size: 11px; color: var(--text-muted); letter-spacing: 0.05em;">Training Planner v2.6</span>
             <span class="app-credit-tag" style="font-size: 12px; color: var(--text-dim); text-align: center;">Built by Daan Breugelmans with Antigravity</span>
           </div>
         </div>

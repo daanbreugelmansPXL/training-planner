@@ -8,7 +8,7 @@
   'use strict';
 
   // Application Version
-  const APP_VERSION = 'v2.4';
+  const APP_VERSION = 'v2.6';
 
   // Day Name Constants
   const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -29,14 +29,6 @@
     sessionOverridesToday: {}, // Temporary "Just today" overrides: { [exerciseId]: {...} }
     uiOpen: {},             // UI section open states: { [sessionId]: { warmup: bool, cooldown: bool, info: bool, drawer: {} } }
     editingTemplateExerciseIdx: null,
-    elapsedTimerIntervalId: null,
-    timer: {
-      active: false,
-      paused: false,
-      targetEndTime: 0,
-      remainingSeconds: 0,
-      intervalId: null
-    },
     audioCtx: null,
     toastTimerId: null,
     undoCallback: null,
@@ -134,32 +126,6 @@
     }
   }
 
-  function playRestTimerChime() {
-    try {
-      unlockAudioContext();
-      if (!state.audioCtx) return;
-
-      const now = state.audioCtx.currentTime;
-      const osc = state.audioCtx.createOscillator();
-      const gain = state.audioCtx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, now);
-      osc.frequency.setValueAtTime(1320, now + 0.16);
-
-      gain.gain.setValueAtTime(0.22, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
-
-      osc.connect(gain);
-      gain.connect(state.audioCtx.destination);
-
-      osc.start(now);
-      osc.stop(now + 0.5);
-    } catch (e) {
-      console.warn('Audio error:', e);
-    }
-  }
-
   function triggerVibrate() {
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
       try {
@@ -199,84 +165,6 @@
     const toast = document.getElementById('toast-bar');
     if (toast) toast.classList.remove('visible');
     state.undoCallback = null;
-  }
-
-  /* ==========================================================================
-     Rest Timer Controller (Timestamp Based - Survives Lock/Background)
-     ========================================================================== */
-
-  function startRestTimer(seconds) {
-    unlockAudioContext();
-    const dur = Math.max(10, parseInt(seconds, 10) || 90);
-
-    clearInterval(state.timer.intervalId);
-    state.timer.active = true;
-    state.timer.paused = false;
-    state.timer.remainingSeconds = dur;
-    state.timer.targetEndTime = Date.now() + dur * 1000;
-
-    const timerEl = document.getElementById('docked-rest-timer');
-    if (timerEl) timerEl.classList.add('active');
-
-    updateTimerDisplay();
-
-    state.timer.intervalId = setInterval(() => {
-      if (state.timer.paused) return;
-
-      const diff = Math.max(0, Math.round((state.timer.targetEndTime - Date.now()) / 1000));
-      state.timer.remainingSeconds = diff;
-      updateTimerDisplay();
-
-      if (diff <= 0) {
-        stopRestTimer();
-        playRestTimerChime();
-        triggerVibrate();
-      }
-    }, 250);
-  }
-
-  function stopRestTimer() {
-    clearInterval(state.timer.intervalId);
-    state.timer.active = false;
-    state.timer.paused = false;
-    const timerEl = document.getElementById('docked-rest-timer');
-    if (timerEl) timerEl.classList.remove('active');
-  }
-
-  function togglePauseRestTimer() {
-    if (!state.timer.active) return;
-    const toggleBtn = document.getElementById('btn-timer-toggle');
-
-    if (state.timer.paused) {
-      // Resume
-      state.timer.paused = false;
-      state.timer.targetEndTime = Date.now() + state.timer.remainingSeconds * 1000;
-      if (toggleBtn) toggleBtn.textContent = 'Pause';
-    } else {
-      // Pause
-      state.timer.paused = true;
-      if (toggleBtn) toggleBtn.textContent = 'Resume';
-    }
-  }
-
-  function adjustRestTimer(deltaSec) {
-    if (!state.timer.active) return;
-    if (state.timer.paused) {
-      state.timer.remainingSeconds = Math.max(5, state.timer.remainingSeconds + deltaSec);
-    } else {
-      state.timer.targetEndTime += deltaSec * 1000;
-      state.timer.remainingSeconds = Math.max(0, Math.round((state.timer.targetEndTime - Date.now()) / 1000));
-    }
-    updateTimerDisplay();
-  }
-
-  function updateTimerDisplay() {
-    const digits = document.getElementById('timer-digits');
-    if (!digits) return;
-    const s = state.timer.remainingSeconds;
-    const m = Math.floor(s / 60);
-    const rem = s % 60;
-    digits.textContent = `${m.toString().padStart(2, '0')}:${rem.toString().padStart(2, '0')}`;
   }
 
   /* ==========================================================================
@@ -578,16 +466,93 @@
     return false;
   }
 
+  function triggerPopCheck(el) {
+    if (!el) return;
+    el.classList.remove('pop-check');
+    // Force reflow to restart animation cleanly
+    void el.offsetWidth;
+    el.classList.add('pop-check');
+    el.addEventListener('animationend', () => {
+      el.classList.remove('pop-check');
+    }, { once: true });
+  }
+
   function selectDay(dayIdx) {
     state.selectedDayIndex = dayIdx;
     state.sessionOverridesToday = {}; // Reset one-off session overrides
     renderDayStrip();
     renderSessionView();
+    const container = document.getElementById('session-container');
+    if (container) {
+      container.classList.remove('fade-lift');
+      void container.offsetWidth;
+      container.classList.add('fade-lift');
+      container.addEventListener('animationend', () => {
+        container.classList.remove('fade-lift');
+      }, { once: true });
+    }
   }
 
   /* ==========================================================================
      Session View Rendering (Strict Copy Diet, 3-Tap Logging)
      ========================================================================== */
+
+  function escapeHtml(raw) {
+    return String(raw || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatInfoNoteHtml(rawText) {
+    if (!rawText || typeof rawText !== 'string') return '';
+    const escaped = escapeHtml(rawText.trim());
+    if (!escaped) return '';
+
+    // Insert clean line breaks before inline section labels following a period
+    const withBreaks = escaped.replace(
+      /\.\s+([A-Z][A-Za-z0-9 /()+-]{1,28}:)/g,
+      '.\n$1'
+    );
+
+    const lines = withBreaks
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean);
+
+    const formatLineWithLeadingLabel = (lineStr) => {
+      const m = lineStr.match(/^([A-Z][A-Za-z0-9 /()+-]{1,32}:)\s*(.*)$/);
+      if (m) {
+        return `<strong class="info-note-label">${m[1]}</strong>${m[2] ? ' ' + m[2] : ''}`;
+      }
+      return lineStr;
+    };
+
+    const htmlParts = [];
+    let listBuffer = [];
+
+    const flushList = () => {
+      if (listBuffer.length > 0) {
+        htmlParts.push(`<ul class="info-note-list">${listBuffer.join('')}</ul>`);
+        listBuffer = [];
+      }
+    };
+
+    lines.forEach(line => {
+      const bulletMatch = line.match(/^(?:-|\u2022)\s+(.*)$/);
+      if (bulletMatch) {
+        listBuffer.push(`<li class="info-note-li">${formatLineWithLeadingLabel(bulletMatch[1])}</li>`);
+      } else {
+        flushList();
+        htmlParts.push(`<p class="info-note-p">${formatLineWithLeadingLabel(line)}</p>`);
+      }
+    });
+    flushList();
+
+    return htmlParts.join('');
+  }
 
   function renderSessionView() {
     const container = document.getElementById('session-container');
@@ -669,33 +634,27 @@
     const goal = template.goal || '';
     const when = template.when || '';
     const hasInfo = !!(infoNote || goal || when || durationNote);
-    const status = log.status || (isLogDone(log) ? 'done' : 'planned');
-    const isInProgress = (status === 'in_progress');
     const isDone = isLogDone(log);
     const isLockedMove = isMuayThaiSession(template) || sessType === 'rest' || isDone;
 
-    let subtitleLineText = '';
-    if (subtitle && durationDisplay && subtitle !== durationDisplay) {
-      subtitleLineText = `${subtitle} · ${durationDisplay}`;
-    } else {
-      subtitleLineText = subtitle || durationDisplay || '';
-    }
+    const subtitleLineText = (subtitle && subtitle !== durationDisplay) ? subtitle : '';
+    const kickerHtml = `<span class="kicker-type">${getSessionTypeLabel(sessType)}</span>${durationDisplay ? `<span class="kicker-sep">·</span><span class="kicker-dur">${durationDisplay}</span>` : ''}`;
 
     let infoHtml = '';
     if (infoNote) {
-      infoHtml = `<p>${infoNote}</p>`;
+      infoHtml = formatInfoNoteHtml(infoNote);
     } else {
-      infoHtml = `
-        ${goal ? `<p><strong>Goal:</strong> ${goal}</p>` : ''}
-        ${when ? `<p style="margin-top: 4px;"><strong>Timing:</strong> ${when}</p>` : ''}
-        ${durationNote ? `<p style="margin-top: 4px;"><strong>Duration note:</strong> ${durationNote}</p>` : ''}
-      `;
+      const legacyLines = [];
+      if (goal) legacyLines.push(`Goal: ${goal}`);
+      if (when) legacyLines.push(`Timing: ${when}`);
+      if (durationNote) legacyLines.push(`Duration note: ${durationNote}`);
+      infoHtml = formatInfoNoteHtml(legacyLines.join('\n'));
     }
 
     container.innerHTML = `
       <div class="session-header">
         <div class="session-header-block">
-          <span class="session-type-pill">${getSessionTypeLabel(sessType)}</span>
+          <div class="session-type-pill">${kickerHtml}</div>
           <h1 class="session-main-name">${title}</h1>
           ${subtitleLineText ? `<div class="session-subtitle-line">${subtitleLineText}</div>` : ''}
         </div>
@@ -711,7 +670,6 @@
           </div>
 
           <div class="session-action-group">
-            ${isInProgress ? `<span id="session-elapsed-timer" class="elapsed-timer-badge">⏱ 00:00</span>` : ''}
             ${!isLockedMove ? `
               <button id="btn-session-move" class="btn-action-text">Move</button>
             ` : ''}
@@ -731,17 +689,9 @@
         ` : ''}
       </div>
 
-      <div id="session-start-slot"></div>
       <div id="session-body"></div>
       <div id="session-complete-slot"></div>
     `;
-
-    // Elapsed timer management
-    if (isInProgress) {
-      startElapsedTimer(log.startedAt);
-    } else {
-      stopElapsedTimer();
-    }
 
     // Wire Header Info Toggle
     const btnInfo = document.getElementById('btn-toggle-info');
@@ -780,18 +730,8 @@
     }
 
     // Render Body according to session type
-    const startSlot = document.getElementById('session-start-slot');
     const bodyEl = document.getElementById('session-body');
     const completeSlot = document.getElementById('session-complete-slot');
-
-    // Add small "Start workout" control at top if planned and strength or cardio
-    const isStrengthOrCardio = (sessType === 'strength' || sessType === 'cardio');
-    if (startSlot && isStrengthOrCardio && status === 'planned') {
-      startSlot.innerHTML = `<div class="session-start-wrap"><button id="btn-start-workout" class="btn-start-workout">Start workout</button></div>`;
-      startSlot.querySelector('#btn-start-workout').addEventListener('click', () => {
-        startWorkout(log);
-      });
-    }
 
     if (sessType === 'muay_thai') {
       renderMuayThaiSession(bodyEl, template, log);
@@ -816,7 +756,7 @@
     container.innerHTML = `
       <div class="session-complete-footer">
         <button id="btn-session-complete" class="btn-session-complete ${isDone ? 'is-done' : ''}">
-          ${isDone ? 'Done ✓' : 'Mark as done'}
+          ${isDone ? '<span>Done</span><span class="done-check-accent">✓</span>' : 'Mark as done'}
         </button>
         ${isDone ? `<button id="btn-session-undo" class="btn-session-undo">Undo</button>` : ''}
       </div>
@@ -870,46 +810,11 @@
     };
   }
 
-  function startElapsedTimer(startedAt) {
-    stopElapsedTimer();
-    const update = () => {
-      const badge = document.getElementById('session-elapsed-timer');
-      if (!badge) return;
-      if (!startedAt) {
-        badge.textContent = '⏱ 00:00';
-        return;
-      }
-      const diffSec = Math.max(0, Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000));
-      const m = Math.floor(diffSec / 60);
-      const s = diffSec % 60;
-      badge.textContent = `⏱ ${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-    };
-    update();
-    state.elapsedTimerIntervalId = setInterval(update, 1000);
-  }
-
-  function stopElapsedTimer() {
-    if (state.elapsedTimerIntervalId) {
-      clearInterval(state.elapsedTimerIntervalId);
-      state.elapsedTimerIntervalId = null;
-    }
-  }
-
-  function startWorkout(log) {
-    unlockAudioContext();
-    log.status = 'in_progress';
-    if (!log.startedAt) log.startedAt = new Date().toISOString();
-    saveState();
-    renderSessionView();
-    renderDayStrip();
-  }
-
   function completeSession(log, template, opts = {}) {
     const nowIso = new Date().toISOString();
     log.status = 'done';
     if (!log.startedAt) log.startedAt = nowIso;
     log.finishedAt = nowIso;
-    stopElapsedTimer();
     saveState();
     renderDayStrip();
     renderSessionView();
@@ -1070,7 +975,6 @@
           const prevFinished = log.finishedAt;
           log.status = 'skipped';
           log.finishedAt = null;
-          stopElapsedTimer();
           saveState();
           renderDayStrip();
           renderSessionView();
@@ -1163,6 +1067,18 @@
      Cardio & Mobility Session View
      ========================================================================== */
 
+  function computeCardioPaceText(variantId, durRaw, distRaw) {
+    if (variantId === 'bag-intervals') return '—';
+    const dur = parseFloat(String(durRaw ?? '').replace(',', '.'));
+    const dist = parseFloat(String(distRaw ?? '').replace(',', '.'));
+    if (!isFinite(dur) || !isFinite(dist) || dur <= 0 || dist <= 0) return '—';
+    const totalSec = Math.round((dur * 60) / dist);
+    if (!isFinite(totalSec) || totalSec <= 0) return '—';
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${mins}:${String(secs).padStart(2, '0')} /km`;
+  }
+
   function renderCardioSession(container, template, log) {
     const defaultVar = template.cardio?.variant || 'run';
     const variant = log.variant || defaultVar;
@@ -1171,7 +1087,7 @@
     const mainItems = template.main || [];
 
     const variantChoices = [
-      { id: 'run', label: defaultDist ? `Run (${defaultDist} km)` : 'Run' },
+      { id: 'run', label: 'Run' },
       { id: 'cross-trainer', label: 'Cross trainer' },
       { id: 'home-trainer', label: 'Bike / trainer' },
       { id: 'bag-intervals', label: 'Bag intervals' }
@@ -1179,6 +1095,10 @@
     if (!variantChoices.some(v => v.id === variant)) {
       variantChoices.unshift({ id: variant, label: variant });
     }
+
+    const durVal = log.duration !== null && log.duration !== undefined ? log.duration : defaultDur;
+    const distVal = log.distance !== null && log.distance !== undefined ? log.distance : defaultDist;
+    const initialPace = computeCardioPaceText(variant, durVal, distVal);
 
     container.innerHTML = `
       <div style="display: flex; flex-direction: column; gap: var(--space-4);">
@@ -1188,18 +1108,22 @@
           `).join('')}
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--space-2);">
-          <div>
-            <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">Duration (min)</span>
-            <input type="number" id="cardio-duration" class="set-reps-input" value="${log.duration !== null && log.duration !== undefined ? log.duration : defaultDur}">
+        <div class="cardio-metrics-card">
+          <div class="cardio-metric-field">
+            <span class="cardio-metric-label">Duration (min)</span>
+            <input type="number" id="cardio-duration" class="set-reps-input" value="${durVal}">
           </div>
-          <div>
-            <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">Distance (km)</span>
-            <input type="text" id="cardio-distance" class="set-reps-input" value="${log.distance !== null && log.distance !== undefined ? log.distance : defaultDist}">
+          <div class="cardio-metric-field">
+            <span class="cardio-metric-label">Distance (km)</span>
+            <input type="text" id="cardio-distance" class="set-reps-input" inputmode="decimal" value="${distVal}">
           </div>
-          <div>
-            <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">Avg HR</span>
+          <div class="cardio-metric-field">
+            <span class="cardio-metric-label">Avg HR</span>
             <input type="number" id="cardio-hr" class="set-reps-input" value="${log.avgHr || ''}">
+          </div>
+          <div class="cardio-metric-field">
+            <span class="cardio-metric-label">Pace (min/km)</span>
+            <div id="cardio-pace" class="cardio-pace-display">${initialPace}</div>
           </div>
         </div>
 
@@ -1238,6 +1162,15 @@
       });
     });
 
+    const updatePaceInPlace = () => {
+      const durInp = document.getElementById('cardio-duration');
+      const distInp = document.getElementById('cardio-distance');
+      const paceEl = document.getElementById('cardio-pace');
+      if (paceEl) {
+        paceEl.textContent = computeCardioPaceText(variant, durInp?.value, distInp?.value);
+      }
+    };
+
     ['cardio-duration', 'cardio-distance', 'cardio-hr'].forEach(id => {
       const inp = document.getElementById(id);
       if (inp) {
@@ -1245,6 +1178,7 @@
           log.duration = document.getElementById('cardio-duration').value;
           log.distance = document.getElementById('cardio-distance').value;
           log.avgHr = document.getElementById('cardio-hr').value;
+          updatePaceInPlace();
           saveState();
         });
       }
@@ -1259,7 +1193,10 @@
         const isDone = log.miniMobilityDone[idx];
         item.classList.toggle('done', isDone);
         const sq = item.querySelector('.check-square');
-        if (sq) sq.innerHTML = isDone ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : '';
+        if (sq) {
+          sq.innerHTML = isDone ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : '';
+          if (isDone) triggerPopCheck(sq);
+        }
         saveState();
         renderDayStrip();
       });
@@ -1327,7 +1264,10 @@
           const isDone = log[doneArrKey][idx];
           el.classList.toggle('done', isDone);
           const sq = el.querySelector('.check-square');
-          if (sq) sq.innerHTML = isDone ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : '';
+          if (sq) {
+            sq.innerHTML = isDone ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : '';
+            if (isDone) triggerPopCheck(sq);
+          }
           saveState();
           renderDayStrip();
         });
@@ -1570,10 +1510,10 @@
       <div class="exercises-container">${exercisesHtml}</div>
       ${cooldownHtml}
 
-      <!-- Daily Feeling, Sleep, and Free Note -->
+      <!-- Daily Workout Rating, Sleep, and Free Note -->
       <div style="margin-top: var(--space-5); padding-top: var(--space-3); border-top: 1px solid var(--line-hairline); display: flex; flex-direction: column; gap: var(--space-3);">
         <div style="display: flex; align-items: center; justify-content: space-between;">
-          <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">How do I feel?</span>
+          <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">Workout rating</span>
           <div style="display: flex; gap: 4px;">
             ${[1, 2, 3, 4, 5].map(f => `
               <button class="btn-action-text btn-feel ${log.feeling === f ? 'active' : ''}" data-feeling="${f}">${f}</button>
@@ -1609,6 +1549,7 @@
           const square = it.querySelector('.check-square');
           if (square) {
             square.innerHTML = isDone ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : '';
+            if (isDone) triggerPopCheck(square);
           }
           saveState();
           renderDayStrip();
@@ -1635,6 +1576,7 @@
           const square = it.querySelector('.check-square');
           if (square) {
             square.innerHTML = isDone ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : '';
+            if (isDone) triggerPopCheck(square);
           }
           saveState();
           renderDayStrip();
@@ -1741,37 +1683,23 @@
         });
       });
 
-      // Set Done checkmark (In-place update, auto-starts workout, starts Rest Timer!)
+      // Set Done checkmark (In-place update, silently records startedAt)
       block.querySelectorAll('.btn-set-check').forEach(checkBtn => {
         checkBtn.addEventListener('click', () => {
           unlockAudioContext();
           const sIdx = parseInt(checkBtn.dataset.setIdx, 10);
-          const restSec = parseInt(checkBtn.dataset.rest, 10) || 90;
           const s = exLog.sets[sIdx];
           if (!s) return;
 
-          // Auto-start workout if planned
+          // Silently record startedAt if null when first set is checked
+          if (!log.startedAt) {
+            log.startedAt = new Date().toISOString();
+          }
           if (log.status === 'planned') {
             log.status = 'in_progress';
-            log.startedAt = new Date().toISOString();
-            startElapsedTimer(log.startedAt);
-            const timerBadge = document.getElementById('session-elapsed-timer');
-            if (!timerBadge) {
-              const actGroup = document.querySelector('.session-actions-row .session-action-group:last-child');
-              if (actGroup) {
-                const b = document.createElement('span');
-                b.id = 'session-elapsed-timer';
-                b.className = 'elapsed-timer-badge';
-                b.textContent = '⏱ 00:00';
-                actGroup.insertBefore(b, actGroup.firstChild);
-              }
-            }
-            const startWrap = document.querySelector('.session-start-wrap');
-            if (startWrap) startWrap.remove();
           }
 
-          const wasDone = s.done;
-          s.done = !wasDone;
+          s.done = !s.done;
 
           // If weight/reps empty, fill defaults
           if (s.kg === null || s.kg === undefined) s.kg = exLog.weightKg;
@@ -1782,11 +1710,7 @@
           const box = checkBtn.querySelector('.set-check-box');
           if (box) {
             box.innerHTML = s.done ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : '';
-          }
-
-          // If marked done, launch rest timer
-          if (!wasDone) {
-            startRestTimer(restSec);
+            if (s.done) triggerPopCheck(box);
           }
 
           saveState();
@@ -4319,12 +4243,6 @@
       renderSessionView();
     });
 
-    // Rest timer buttons
-    document.getElementById('btn-timer-sub15').addEventListener('click', () => adjustRestTimer(-15));
-    document.getElementById('btn-timer-add15').addEventListener('click', () => adjustRestTimer(15));
-    document.getElementById('btn-timer-toggle').addEventListener('click', togglePauseRestTimer);
-    document.getElementById('btn-timer-skip').addEventListener('click', stopRestTimer);
-
     // Reschedule sheet close
     document.getElementById('btn-close-reschedule').addEventListener('click', closeRescheduleSheet);
 
@@ -4531,6 +4449,28 @@
         renderSessionView();
       });
     });
+
+    // Save template changes button
+    const btnSaveTemplate = document.getElementById('btn-save-template');
+    if (btnSaveTemplate) {
+      let saveFeedbackTimer = null;
+      btnSaveTemplate.addEventListener('click', async () => {
+        unlockAudioContext();
+        const indicator = document.getElementById('editor-save-indicator');
+        if (indicator) indicator.textContent = '…';
+        await saveState();
+        if (indicator) indicator.textContent = '✓';
+        renderDayStrip();
+        renderSessionView();
+        clearTimeout(saveFeedbackTimer);
+        btnSaveTemplate.textContent = 'Saved ✓';
+        btnSaveTemplate.classList.add('is-saved');
+        saveFeedbackTimer = setTimeout(() => {
+          btnSaveTemplate.textContent = 'Save changes';
+          btnSaveTemplate.classList.remove('is-saved');
+        }, 1500);
+      });
+    }
 
     // Progress Detail Back button
     const btnBackOverview = document.getElementById('btn-back-to-overview');
