@@ -1,0 +1,147 @@
+{
+  "format": "training-planner-program",
+  "version": 4,
+  "name": "Hybrid 4× (Strength + Conditioning)",
+  "description": "8-week hybrid plan pairing two full-body strength sessions with one aerobic base session and one interval workout.",
+  "durationWeeks": 8,
+  "rules": {
+    "minFullRestDaysPerWeek": 1,
+    "avoidConsecutivePairs": [
+      ["full-body", "full-body"],
+      ["full-body", "intervals-hard"],
+      ["lower", "intervals-hard"]
+    ],
+    "avoidConsecutiveSameSession": true,
+    "notes": [
+      "Keep heavy strength and hard intervals on separate days whenever possible.",
+      "Easy aerobic conditioning supports recovery without adding fatigue."
+    ]
+  },
+  "phases": [
+    {
+      "id": "hybrid-prep",
+      "name": "Foundation",
+      "weeks": [1, 2],
+      "strengthOverrides": { "setsDelta": -1, "targetRir": "3" },
+      "note": "Build rhythm with 2 sets per strength lift and moderate intervals."
+    },
+    {
+      "id": "hybrid-build",
+      "name": "Build & Capacity",
+      "weeks": [3, 4, 5, 6, 7],
+      "strengthOverrides": { "setsDelta": 0, "targetRir": "1-2" },
+      "note": "Full strength volume with weekly interval progression."
+    },
+    {
+      "id": "hybrid-test",
+      "name": "Deload & Benchmark",
+      "weeks": [8],
+      "strengthOverrides": { "setsDelta": -1, "targetRir": "3" },
+      "note": "Reduce fatigue and retest your strength and conditioning benchmarks."
+    }
+  ],
+  "sessions": [
+    {
+      "id": "hybrid-strength-a",
+      "title": "Strength A",
+      "subtitle": "Squat, press & row",
+      "type": "strength",
+      "durationText": "± 55 min",
+      "weeklyTarget": 1,
+      "priority": 1,
+      "loadTags": ["full-body", "lower"],
+      "preferredDays": [0],
+      "warmup": [
+        { "name": "Easy rowing or bike", "durationSec": 240 },
+        { "name": "90/90 hip switches", "reps": 6, "perSide": true },
+        { "name": "Ramp-up sets for squat", "sets": 2 }
+      ],
+      "main": [
+        { "exercise": "Back squat or goblet squat", "sets": 3, "repMin": 6, "repMax": 10, "restSec": 120 },
+        { "exercise": "Bench press", "sets": 3, "repMin": 6, "repMax": 10, "restSec": 120 },
+        { "exercise": "Seated cable row", "sets": 3, "repMin": 8, "repMax": 12, "restSec": 90 },
+        { "exercise": "Farmer carry", "sets": 3, "durationSec": 40, "restSec": 60 }
+      ],
+      "cooldown": []
+    },
+    {
+      "id": "hybrid-strength-b",
+      "title": "Strength B",
+      "subtitle": "Hinge, vertical press/pull & core",
+      "type": "strength",
+      "durationText": "± 55 min",
+      "weeklyTarget": 1,
+      "priority": 2,
+      "loadTags": ["full-body", "lower"],
+      "preferredDays": [3],
+      "warmup": [
+        { "name": "Easy cardio", "durationSec": 240 },
+        { "name": "Glute bridges", "reps": 10 },
+        { "name": "Ramp-up sets for hinge", "sets": 2 }
+      ],
+      "main": [
+        { "exercise": "Trap bar or Romanian deadlift", "sets": 3, "repMin": 6, "repMax": 8, "restSec": 150 },
+        { "exercise": "Overhead press", "sets": 3, "repMin": 8, "repMax": 10, "restSec": 90 },
+        { "exercise": "Lat pulldown or pull-up", "sets": 3, "repMin": 8, "repMax": 12, "restSec": 90 },
+        { "exercise": "Hanging knee raise", "sets": 3, "repMin": 8, "repMax": 12, "restSec": 60 }
+      ],
+      "cooldown": []
+    },
+    {
+      "id": "hybrid-aerobic",
+      "title": "Aerobic Base",
+      "subtitle": "Steady Zone 2 cardio",
+      "type": "cardio",
+      "durationText": "35–45 min",
+      "weeklyTarget": 1,
+      "priority": 3,
+      "loadTags": ["aerobic-easy"],
+      "preferredDays": [6],
+      "defaultVariant": "run",
+      "defaultDurationMin": 40,
+      "note": "Steady conversational pace on run, bike, or elliptical."
+    },
+    {
+      "id": "hybrid-intervals",
+      "title": "Conditioning Intervals",
+      "subtitle": "Work capacity progression",
+      "type": "intervals",
+      "durationText": "25–35 min",
+      "weeklyTarget": 1,
+      "priority": 4,
+      "loadTags": ["intervals-hard"],
+      "preferredDays": [5],
+      "defaultVariant": "run",
+      "defaultDurationMin": 30,
+      "protocol": "6×2 min strong, 1 min easy",
+      "note": "8 min easy warm-up and 5 min cooldown around the working rounds."
+    }
+  ],
+  "microRoutines": [
+    {
+      "id": "hybrid-mobility",
+      "title": "Full-Body Mobility",
+      "durationText": "10 min",
+      "weeklyTarget": 3,
+      "items": [
+        { "name": "90/90 hip switches", "sets": 2, "reps": 6, "perSide": true },
+        { "name": "Thoracic spine rotations", "sets": 2, "reps": 8, "perSide": true },
+        { "name": "Couch stretch", "sets": 2, "durationSec": 45, "perSide": true }
+      ]
+    }
+  ],
+  "weeklyOverrides": {
+    "1": { "hybrid-intervals": { "protocol": "6×2 min moderate, 90s easy" } },
+    "2": { "hybrid-intervals": { "protocol": "6×2 min strong, 1 min easy" } },
+    "3": { "hybrid-intervals": { "protocol": "5×3 min strong, 90s easy" } },
+    "4": { "hybrid-intervals": { "protocol": "4×4 min strong, 2 min easy" } },
+    "5": { "hybrid-intervals": { "protocol": "6×3 min strong, 90s easy" } },
+    "6": { "hybrid-intervals": { "protocol": "5×4 min strong, 2 min easy" } },
+    "7": { "hybrid-intervals": { "protocol": "8×90s hard, 90s easy" } },
+    "8": { "hybrid-intervals": { "protocol": "4×90s crisp, 2 min easy" } }
+  },
+  "benchmarks": [
+    { "id": "hybrid-2k-row", "name": "2 km run / bike test", "unit": "mm:ss" },
+    { "id": "hybrid-squat", "name": "Squat (2 RIR)", "unit": "kg × reps" }
+  ]
+}

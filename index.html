@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="nl">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="Personal training planner and workout logbook for Muay Thai & Strength">
-  <meta name="theme-color" content="#0A0A0B">
+  <meta name="description" content="Adaptive personal training planner and workout logbook">
+  <meta name="theme-color" content="#08080A">
 
   <!-- iOS PWA Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -23,665 +23,170 @@
 </head>
 <body class="theme-auto">
   <div id="app" class="app-container">
-    
+
     <!-- Top Header -->
     <header class="app-header">
       <div class="header-inner">
         <div class="brand-title">
-          <span class="brand-accent-dot"></span>
+          <span class="brand-accent-dot" aria-hidden="true"></span>
           <span>Training</span>
         </div>
 
-        <!-- Desktop Navigation Tabs -->
+        <!-- Desktop Navigation -->
         <nav class="header-nav" aria-label="Desktop Navigation">
-          <button id="desk-tab-plan" class="nav-link active" data-tab="plan">Plan</button>
-          <button id="desk-tab-templates" class="nav-link" data-tab="templates">Templates</button>
-          <button id="desk-tab-progress" class="nav-link" data-tab="progress">Progress</button>
+          <button id="desk-tab-today" type="button" class="nav-link active" data-tab="today" data-i18n="nav_today">Today</button>
+          <button id="desk-tab-program" type="button" class="nav-link" data-tab="program" data-i18n="nav_program">Program</button>
+          <button id="desk-tab-progress" type="button" class="nav-link" data-tab="progress" data-i18n="nav_progress">Progress</button>
         </nav>
 
         <div class="header-actions">
-          <button id="btn-open-settings" class="btn-icon" aria-label="Settings" title="Settings">
+          <button id="btn-open-settings" type="button" class="btn-icon" aria-label="Settings" title="Settings" data-i18n-aria-label="settings_title" data-i18n-title="settings_title">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
         </div>
       </div>
     </header>
 
-    <!-- Main Viewport Scroll Area -->
-    <main class="main-viewport" id="main-scroll-viewport">
-      
-      <!-- TAB 1: PLAN -->
-      <section id="view-plan" class="view-pane active">
-        <!-- Self-contained Day Strip Wrapper -->
-        <div class="day-strip-wrapper">
-          <div class="day-strip-inner">
-            <div class="week-meta-bar">
-              <div class="week-nav-controls">
-                <button id="btn-prev-week" class="btn-week-step" aria-label="Previous week">‹</button>
-                <span id="label-week-current" class="week-label" title="Jump to current week">Week --</span>
-                <button id="btn-next-week" class="btn-week-step" aria-label="Next week">›</button>
-              </div>
-              <div class="week-variant-selector" role="radiogroup" aria-label="Plan Variant">
-                <button id="btn-variant-3day" class="btn-plan-toggle active" role="radio" aria-checked="true">3-Day</button>
-                <button id="btn-variant-2day" class="btn-plan-toggle" role="radio" aria-checked="false">2-Day</button>
-              </div>
-            </div>
-
-            <!-- Horizontally scrollable strip (scrolls only itself) -->
-            <div id="day-strip-container" class="day-strip" role="tablist" aria-label="Days of week">
-              <!-- Dynamically populated 7 days -->
-            </div>
-          </div>
-        </div>
-
+    <!-- Main Viewport -->
+    <main id="main-scroll-viewport" class="main-viewport">
+      <section id="view-today" class="view-pane active">
         <div class="view-content">
-          <!-- Session Container -->
-          <div id="session-container">
-            <!-- Dynamically rendered session -->
-          </div>
+          <div id="today-content"></div>
         </div>
       </section>
 
-      <!-- TAB 2: TEMPLATES -->
-      <section id="view-templates" class="view-pane">
+      <section id="view-program" class="view-pane">
         <div class="view-content">
-          <!-- Templates Top Bar (Sessions | Week Segmented Control + Program Row) -->
-          <div id="templates-top-bar" class="templates-top-bar">
-            <div class="templates-header-row">
-              <h2 class="session-title" style="font-size: 1.25rem; margin: 0;">Templates</h2>
-              <div class="week-variant-selector" role="tablist" aria-label="Templates View Mode">
-                <button id="btn-tpl-mode-sessions" class="btn-plan-toggle active" role="tab" aria-selected="true">Sessions</button>
-                <button id="btn-tpl-mode-week" class="btn-plan-toggle" role="tab" aria-selected="false">Week</button>
-              </div>
-            </div>
-            <button id="btn-open-programs" class="program-picker-row" type="button">
-              <span>Program · <strong id="label-active-program-name">Default program</strong></span>
-              <span class="chevron-sm">▾</span>
-            </button>
-          </div>
-
-          <!-- Sessions Index List -->
-          <div id="templates-index-view">
-            <div class="templates-subbar">
-              <span class="templates-subbar-label">All Sessions</span>
-              <button id="btn-new-session" class="btn-action-text" style="color: var(--accent); font-weight: 700;">+ New session</button>
-            </div>
-            <div id="templates-list-container" class="templates-list">
-              <!-- Dynamically populated template rows -->
-            </div>
-          </div>
-
-          <!-- Week Schedule Editor View -->
-          <div id="templates-week-view" style="display: none;">
-            <div class="templates-subbar" style="margin-bottom: var(--space-2);">
-              <span class="templates-subbar-label">Set default split</span>
-              <div class="week-variant-selector" role="radiogroup" aria-label="Set Default Split">
-                <button id="btn-default-split-3day" class="btn-plan-toggle active" role="radio" aria-checked="true">3-day</button>
-                <button id="btn-default-split-2day" class="btn-plan-toggle" role="radio" aria-checked="false">2-day</button>
-              </div>
-            </div>
-            <div class="templates-subbar">
-              <div class="week-variant-selector" role="radiogroup" aria-label="Edit Schedule Variant">
-                <button id="btn-tpl-week-3day" class="btn-plan-toggle active" role="radio" aria-checked="true">3-day</button>
-                <button id="btn-tpl-week-2day" class="btn-plan-toggle" role="radio" aria-checked="false">2-day</button>
-              </div>
-              <button id="btn-reset-week-schedule" class="btn-action-text" style="color: var(--accent);">Reset week to default</button>
-            </div>
-            <div id="templates-week-list" class="templates-list">
-              <!-- Dynamically populated Mon-Sun 7 rows -->
-            </div>
-          </div>
-
-          <!-- Session Editor Sub-view -->
-          <div id="template-editor-view" class="template-editor-view">
-            <div class="editor-header-bar">
-              <button id="btn-back-to-templates" class="btn-action-text">‹ Back</button>
-              <h2 id="editor-template-title" class="editor-title">Strength A</h2>
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span id="editor-save-indicator" class="editor-autosave-indicator">✓</span>
-                <button id="btn-editor-more" class="btn-session-more" title="Session actions">⋯</button>
-              </div>
-            </div>
-
-            <!-- Session Metadata & Schedule Days -->
-            <div class="editor-section editor-meta-grid">
-              <div class="editor-field-row">
-                <label class="editor-field-label" for="editor-field-title">Title</label>
-                <input type="text" id="editor-field-title" class="input-quick-add" placeholder="Session title">
-              </div>
-              <div class="editor-field-row">
-                <label class="editor-field-label" for="editor-field-subtitle">Subtitle</label>
-                <input type="text" id="editor-field-subtitle" class="input-quick-add" placeholder="e.g. Upper body strength">
-              </div>
-              <div class="editor-field-row">
-                <label class="editor-field-label" for="editor-field-duration">Duration</label>
-                <input type="text" id="editor-field-duration" class="input-quick-add" placeholder="e.g. 60–75 min">
-              </div>
-              <div class="editor-field-row">
-                <label class="editor-field-label" for="editor-field-infonote">Info note</label>
-                <textarea id="editor-field-infonote" class="input-quick-add editor-textarea" rows="3" placeholder="Notes shown in the session Info section..."></textarea>
-              </div>
-              <div class="editor-days-grid">
-                <div class="editor-field-row">
-                  <label class="editor-field-label" for="editor-day-3day">Day (3-day plan)</label>
-                  <select id="editor-day-3day" class="editor-select"></select>
-                </div>
-                <div class="editor-field-row">
-                  <label class="editor-field-label" for="editor-day-2day">Day (2-day plan)</label>
-                  <select id="editor-day-2day" class="editor-select"></select>
-                </div>
-              </div>
-
-              <!-- Muay Thai Type Fields -->
-              <div id="editor-mt-fields" class="editor-days-grid" style="display: none;">
-                <div class="editor-field-row">
-                  <label class="editor-field-label" for="editor-mt-start">Start time</label>
-                  <input type="text" id="editor-mt-start" class="input-quick-add" placeholder="20:00">
-                </div>
-                <div class="editor-field-row">
-                  <label class="editor-field-label" for="editor-mt-duration">Duration (min)</label>
-                  <input type="number" id="editor-mt-duration" class="input-quick-add" placeholder="90">
-                </div>
-              </div>
-
-              <!-- Cardio Type Fields -->
-              <div id="editor-cardio-fields" class="editor-cardio-grid" style="display: none;">
-                <div class="editor-field-row">
-                  <label class="editor-field-label" for="editor-cardio-variant">Variant</label>
-                  <input type="text" id="editor-cardio-variant" class="input-quick-add" placeholder="run">
-                </div>
-                <div class="editor-field-row">
-                  <label class="editor-field-label" for="editor-cardio-duration">Target (min)</label>
-                  <input type="number" id="editor-cardio-duration" class="input-quick-add" placeholder="40">
-                </div>
-                <div class="editor-field-row">
-                  <label class="editor-field-label" for="editor-cardio-distance">Distance (km)</label>
-                  <input type="text" id="editor-cardio-distance" class="input-quick-add" placeholder="7.5">
-                </div>
-              </div>
-            </div>
-
-            <!-- Warm-up Section -->
-            <div class="editor-section" id="editor-section-warmup">
-              <div class="editor-section-title">Warm-up</div>
-              <div id="editor-warmup-container" class="editor-rows-container"></div>
-              <div class="quick-add-wrap">
-                <input type="text" id="quick-add-warmup" class="input-quick-add" placeholder="Add warm-up drill...">
-              </div>
-            </div>
-
-            <!-- Main Exercises Section -->
-            <div class="editor-section" id="editor-section-main">
-              <div class="editor-section-title" id="editor-main-section-title">Main Exercises</div>
-              <div id="editor-main-container" class="editor-rows-container"></div>
-              <div class="quick-add-wrap">
-                <input type="text" id="quick-add-main" class="input-quick-add" placeholder="Add exercise (e.g. Bench press 3x6-10 2min)...">
-              </div>
-            </div>
-
-            <!-- Cooldown Section -->
-            <div class="editor-section" id="editor-section-cooldown">
-              <div class="editor-section-title">Cooldown</div>
-              <div id="editor-cooldown-container" class="editor-rows-container"></div>
-              <div class="quick-add-wrap">
-                <input type="text" id="quick-add-cooldown" class="input-quick-add" placeholder="Add cooldown stretch...">
-              </div>
-            </div>
-
-            <!-- Template Editor Footer Action Bar -->
-            <div class="editor-footer-actions">
-              <button id="btn-reset-template" class="btn-editor-reset" type="button">Reset to default</button>
-              <button id="btn-save-template" class="btn-editor-save" type="button">Save changes</button>
-            </div>
-          </div>
+          <div id="program-content"></div>
         </div>
       </section>
 
-      <!-- TAB 3: PROGRESS -->
       <section id="view-progress" class="view-pane">
         <div class="view-content">
-          <div id="progress-overview-view">
-            <!-- Top block: Streak, Week, Month counts -->
-            <div class="progress-hero-block">
-              <div class="progress-streak-col">
-                <span class="progress-hero-label">Current Streak</span>
-                <div class="progress-streak-display">
-                  <span id="overview-streak-count" class="progress-streak-num">0</span>
-                  <span class="progress-streak-unit">sessions</span>
-                </div>
-              </div>
-              <div class="progress-period-counts">
-                <div class="progress-count-box">
-                  <span class="progress-hero-sublabel">This Week</span>
-                  <span id="overview-week-count" class="progress-count-val">0 / 0</span>
-                </div>
-                <div class="progress-count-box">
-                  <span class="progress-hero-sublabel">This Month</span>
-                  <span id="overview-month-count" class="progress-count-val">0</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 8-week consistency grid -->
-            <div class="progress-section-header">Consistency (Last 8 Weeks)</div>
-            <div id="overview-consistency-grid" class="consistency-grid-8w"></div>
-            <div class="consistency-legend" aria-label="Consistency grid legend">
-              <span class="consistency-legend-item"><span class="dot-done"></span><span>Done</span></span>
-              <span class="consistency-legend-item"><span class="dot-missed"></span><span>Missed</span></span>
-              <span class="consistency-legend-item"><span class="dot-planned"></span><span>Planned</span></span>
-              <span class="consistency-legend-item"><span class="dot-rest"></span><span>Rest</span></span>
-            </div>
-
-            <!-- Compact exercise list -->
-            <div class="progress-section-header">Exercises</div>
-            <div id="overview-exercise-list" class="overview-exercise-list">
-              <!-- Dynamically populated compact rows with sparklines -->
-            </div>
-          </div>
-
-          <!-- Per-exercise Detail View (one tap deeper with back button) -->
-          <div id="progress-detail-view" class="progress-detail-view" style="display: none;">
-            <div class="progress-detail-header">
-              <button id="btn-back-to-overview" class="btn-action-text">‹ Back</button>
-              <h2 id="progress-detail-title" class="editor-title">Exercise</h2>
-            </div>
-            <div id="progress-detail-content"></div>
-          </div>
+          <div id="progress-content"></div>
         </div>
       </section>
-
     </main>
 
-    <!-- Bottom Navigation Bar (Phone) -->
+    <!-- Mobile Bottom Tab Bar -->
     <nav class="bottom-tab-bar" aria-label="Mobile Navigation">
-      <button id="tab-btn-plan" class="tab-btn active" data-tab="plan">
-        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <span>Plan</span>
+      <button id="tab-btn-today" type="button" class="tab-btn active" data-tab="today">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+        <span data-i18n="nav_today">Today</span>
       </button>
-      <button id="tab-btn-templates" class="tab-btn" data-tab="templates">
-        <svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-        <span>Templates</span>
+      <button id="tab-btn-program" type="button" class="tab-btn" data-tab="program">
+        <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        <span data-i18n="nav_program">Program</span>
       </button>
-      <button id="tab-btn-progress" class="tab-btn" data-tab="progress">
+      <button id="tab-btn-progress" type="button" class="tab-btn" data-tab="progress">
         <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-        <span>Progress</span>
+        <span data-i18n="nav_progress">Progress</span>
       </button>
     </nav>
-
-    <!-- Reschedule Bottom Sheet -->
-    <div id="sheet-reschedule" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="reschedule-title">
-      <div class="bottom-sheet">
-        <div class="sheet-header">
-          <h3 id="reschedule-title" class="sheet-title">Move Session</h3>
-          <button id="btn-close-reschedule" class="btn-action-text">✕</button>
-        </div>
-        <label class="reschedule-scope-row">
-          <span>Just this week</span>
-          <input type="checkbox" id="chk-reschedule-this-week" checked>
-        </label>
-        <div id="reschedule-days-list" class="reschedule-days-list">
-          <!-- 7 days vertical list -->
-        </div>
-      </div>
-    </div>
 
     <!-- Settings Bottom Sheet -->
     <div id="sheet-settings" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title">
       <div class="bottom-sheet">
         <div class="sheet-header">
-          <h3 id="settings-title" class="sheet-title">Settings</h3>
-          <button id="btn-close-settings" class="btn-action-text">✕</button>
+          <h2 id="settings-title" class="sheet-title" data-i18n="settings_title">Settings</h2>
+          <button id="btn-close-settings" type="button" class="btn-ghost" aria-label="Close">✕</button>
         </div>
 
         <div class="settings-section">
           <div class="settings-row">
-            <span>Theme</span>
-            <select id="select-theme" style="color: var(--text); padding: 4px 8px; border: 1px solid var(--line-hairline); border-radius: var(--radius-sm); background: var(--bg);">
-              <option value="auto">Auto</option>
-              <option value="dark">Dark</option>
-              <option value="light">Light</option>
+            <label for="select-theme" class="settings-label" data-i18n="theme_label">Theme</label>
+            <select id="select-theme" class="settings-select">
+              <option value="auto" data-i18n="theme_auto">Auto</option>
+              <option value="dark" data-i18n="theme_dark">Dark</option>
+              <option value="light" data-i18n="theme_light">Light</option>
             </select>
           </div>
 
           <div class="settings-row">
-            <span>Units</span>
-            <span style="color: var(--text-muted); font-weight: 600;">Kilograms (kg)</span>
+            <label for="select-language" class="settings-label" data-i18n="language_label">Language</label>
+            <select id="select-language" class="settings-select">
+              <option value="nl">Nederlands</option>
+              <option value="en">English</option>
+            </select>
           </div>
 
           <div class="settings-row">
-            <span>Last Backup</span>
-            <span id="label-last-backup" style="color: var(--text-muted); font-size: 13px;">Never</span>
+            <span class="settings-label" data-i18n="last_backup_label">Last Backup</span>
+            <span id="label-last-backup" class="settings-value-muted tabular-nums" data-i18n="never">Never</span>
           </div>
 
-          <div style="display: flex; gap: var(--space-2); margin-top: var(--space-2);">
-            <button id="btn-export-backup" class="btn-action-text" style="flex: 1;">Export Data</button>
-            <label class="btn-action-text" style="flex: 1; text-align: center; cursor: pointer;">
-              Import Data
-              <input type="file" id="input-import-file" accept=".json" style="display: none;">
+          <div class="settings-actions-row">
+            <button id="btn-export-backup" type="button" class="btn-secondary" data-i18n="export_backup">Export Backup</button>
+            <label class="btn-secondary" for="input-import-file">
+              <span data-i18n="import_backup">Import Backup</span>
+              <input type="file" id="input-import-file" accept=".json" hidden>
             </label>
           </div>
 
-          <div style="margin-top: var(--space-3);">
-            <button id="btn-reset-all-templates" class="btn-action-text" style="width: 100%;">Reset All Templates</button>
-          </div>
+          <button id="btn-restart-onboarding" type="button" class="btn-secondary w-full" data-i18n="restart_onboarding">Restart Onboarding</button>
 
-          <div style="margin-top: var(--space-4);">
-            <button id="btn-delete-all-data" class="btn-danger-outline" style="width: 100%;">Delete All Data</button>
-          </div>
+          <button id="btn-clear-all-data" type="button" class="btn-danger w-full" data-i18n="clear_all_data">Clear All Data</button>
 
-          <div style="margin-top: var(--space-4); display: flex; gap: var(--space-2);">
-            <button id="btn-load-sample-data" class="btn-action-text" style="flex: 1; font-size: 11px;">Load sample data</button>
-            <button id="btn-remove-sample-data" class="btn-action-text" style="flex: 1; font-size: 11px;">Remove sample data</button>
-          </div>
-
-          <div style="margin-top: var(--space-4); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px;">
-            <span class="app-version-tag" style="font-size: 11px; color: var(--text-muted); letter-spacing: 0.05em;">Training Planner v2.6</span>
-            <span class="app-credit-tag" style="font-size: 12px; color: var(--text-dim); text-align: center;">Built by Daan Breugelmans with Antigravity</span>
+          <div class="settings-footer">
+            <span class="app-version-tag">Training Planner v4.1-phase1</span>
+            <span class="app-credit-tag">Built by Daan Breugelmans with Antigravity</span>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Template Main Exercise Editor Bottom Sheet -->
-    <div id="sheet-edit-template-exercise" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="tpl-exercise-title">
+    <!-- Onboarding Wizard Overlay -->
+    <div id="onboarding-overlay" class="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-step-text">
+      <div class="onboarding-shell">
+        <div class="onboarding-header">
+          <span id="onboarding-step-text" class="onboarding-step-label tabular-nums">Step 1 of 3</span>
+          <button id="btn-close-onboarding" type="button" class="btn-ghost" aria-label="Close" hidden>✕</button>
+        </div>
+        <div class="onboarding-progress-track" aria-hidden="true">
+          <div id="onboarding-progress-fill" class="onboarding-progress-fill"></div>
+        </div>
+        <div id="onboarding-body" class="onboarding-body"></div>
+        <div id="onboarding-footer" class="onboarding-footer"></div>
+      </div>
+    </div>
+
+    <!-- Reusable Program / Profile Bottom Sheet -->
+    <div id="sheet-program" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="sheet-program-title">
       <div class="bottom-sheet">
         <div class="sheet-header">
-          <h3 id="tpl-exercise-title" class="sheet-title">Edit Exercise</h3>
-          <button id="btn-close-tpl-exercise" class="btn-action-text">✕</button>
+          <h2 id="sheet-program-title" class="sheet-title">Program</h2>
+          <button id="btn-close-program-sheet" type="button" class="btn-ghost" aria-label="Close">✕</button>
         </div>
-
-        <div class="tpl-sheet-content">
-          <div class="tpl-sheet-field">
-            <label class="tpl-sheet-label">Exercise Name</label>
-            <input type="text" id="tpl-field-name" class="input-quick-add" style="font-size: 15px; font-weight: 700;">
-          </div>
-
-          <div class="tpl-stepper-row" id="tpl-sets-stepper-wrap">
-            <span class="tpl-stepper-label">Sets</span>
-            <div class="tpl-stepper-ctrl">
-              <button class="btn-stepper" id="btn-stepper-sets-sub">−</button>
-              <span id="val-stepper-sets" class="tpl-stepper-val">3</span>
-              <button class="btn-stepper" id="btn-stepper-sets-add">+</button>
-            </div>
-          </div>
-
-          <!-- Numeric reps range -->
-          <div id="tpl-numeric-reps-wrap">
-            <div class="tpl-stepper-row">
-              <span class="tpl-stepper-label">Rep Min</span>
-              <div class="tpl-stepper-ctrl">
-                <button class="btn-stepper" id="btn-stepper-repmin-sub">−</button>
-                <span id="val-stepper-repmin" class="tpl-stepper-val">8</span>
-                <button class="btn-stepper" id="btn-stepper-repmin-add">+</button>
-              </div>
-            </div>
-            <div class="tpl-stepper-row">
-              <span class="tpl-stepper-label">Rep Max</span>
-              <div class="tpl-stepper-ctrl">
-                <button class="btn-stepper" id="btn-stepper-repmax-sub">−</button>
-                <span id="val-stepper-repmax" class="tpl-stepper-val">12</span>
-                <button class="btn-stepper" id="btn-stepper-repmax-add">+</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Free-text target field for special items -->
-          <div class="tpl-sheet-field" id="tpl-target-label-wrap" style="display: none;">
-            <label class="tpl-sheet-label">Target / Protocol</label>
-            <input type="text" id="tpl-field-target-label" class="input-quick-add" placeholder="e.g. 10–15 each">
-          </div>
-
-          <!-- Rest Seconds Stepper -->
-          <div class="tpl-stepper-row">
-            <span class="tpl-stepper-label">Rest</span>
-            <div class="tpl-stepper-ctrl">
-              <button class="btn-stepper" id="btn-stepper-rest-sub">−</button>
-              <span id="val-stepper-rest" class="tpl-stepper-val">1:30</span>
-              <button class="btn-stepper" id="btn-stepper-rest-add">+</button>
-            </div>
-          </div>
-
-          <!-- Move / Delete Actions -->
-          <div class="tpl-sheet-actions">
-            <div style="display: flex; gap: var(--space-2); margin-top: var(--space-3);">
-              <button id="btn-tpl-ex-move-up" class="btn-action-text" style="flex: 1;">▲ Move Up</button>
-              <button id="btn-tpl-ex-move-down" class="btn-action-text" style="flex: 1;">▼ Move Down</button>
-            </div>
-            <div style="margin-top: var(--space-3);">
-              <button id="btn-tpl-ex-delete" class="btn-danger-outline" style="width: 100%;">Delete Exercise</button>
-            </div>
-          </div>
-
-          <div style="margin-top: var(--space-4);">
-            <button id="btn-save-tpl-exercise" class="btn-primary-action" style="width: 100%;">Done</button>
-          </div>
-        </div>
+        <div id="sheet-program-body"></div>
       </div>
     </div>
 
-    <!-- Completion Celebration Reward Sheet -->
-    <div id="sheet-completion" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="completion-session-name">
-      <div class="bottom-sheet completion-sheet">
-        <div class="completion-inner">
-          <div class="completion-check-wrap">
-            <svg class="completion-checkmark" viewBox="0 0 52 52">
-              <circle class="checkmark-circle" cx="26" cy="26" r="24" fill="none"/>
-              <path class="checkmark-check" fill="none" d="M14 27l8 8 16-16"/>
-            </svg>
-          </div>
-          <h2 id="completion-session-name" class="completion-title">Strength C</h2>
-          <div class="completion-subtitle">Workout Completed</div>
-
-          <div class="completion-stats-grid">
-            <div class="completion-stat-box">
-              <span class="completion-stat-label">Duration</span>
-              <span id="completion-stat-duration" class="completion-stat-val">—</span>
-            </div>
-            <div class="completion-stat-box">
-              <span class="completion-stat-label">Sets Done</span>
-              <span id="completion-stat-sets" class="completion-stat-val">0</span>
-            </div>
-            <div class="completion-stat-box">
-              <span class="completion-stat-label">Total Volume</span>
-              <span id="completion-stat-volume" class="completion-stat-val">0 kg</span>
-            </div>
-          </div>
-
-          <div id="completion-streak-badge" class="completion-streak-badge">
-            Streak: 1 session
-          </div>
-
-          <div id="completion-mt-prompt" class="completion-mt-prompt" style="display: none;">
-            <div class="completion-mt-rpe-row">
-              <span class="completion-mt-label">Effort (RPE)</span>
-              <div class="completion-mt-rpe-btns" id="completion-mt-rpe-btns"></div>
-            </div>
-            <input type="text" id="completion-mt-note" class="input-exercise-note" placeholder="Muay Thai note (sparring, clinch, pads)...">
-          </div>
-
-          <button id="btn-close-completion" class="btn-primary-action" style="width: 100%; margin-top: var(--space-4);">Close</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Session More Menu ("⋯") -->
-    <div id="sheet-session-menu" class="bottom-sheet-overlay" role="dialog" aria-modal="true">
-      <div class="bottom-sheet session-menu-sheet">
-        <div class="menu-action-list">
-          <button id="menu-btn-skip" class="menu-action-item">Skip workout</button>
-          <button id="menu-btn-reopen" class="menu-action-item" style="display: none;">Reopen workout</button>
-          <button id="menu-btn-cancel" class="menu-action-item menu-cancel">Cancel</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Confirmation Dialog Modal -->
-    <div id="modal-confirm" class="bottom-sheet-overlay" role="dialog" aria-modal="true">
+    <!-- Reusable Confirm Modal -->
+    <div id="modal-confirm" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
       <div class="bottom-sheet confirm-sheet">
-        <h3 id="modal-confirm-title" class="sheet-title">Confirm</h3>
-        <p id="modal-confirm-msg" class="confirm-message" style="margin-top: 8px; color: var(--text-muted); font-size: 14px;"></p>
-        <div style="display: flex; gap: var(--space-2); margin-top: var(--space-4);">
-          <button id="btn-modal-cancel" class="btn-action-text" style="flex: 1;">Cancel</button>
-          <button id="btn-modal-confirm" class="btn-primary-action" style="flex: 1;">Confirm</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- New Session Type Picker Bottom Sheet -->
-    <div id="sheet-new-session" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="new-session-sheet-title">
-      <div class="bottom-sheet">
         <div class="sheet-header">
-          <h3 id="new-session-sheet-title" class="sheet-title">New Session Type</h3>
-          <button id="btn-close-new-session" class="btn-action-text">✕</button>
+          <h2 id="modal-confirm-title" class="sheet-title" data-i18n="confirm">Confirm</h2>
         </div>
-        <div class="menu-action-list">
-          <button class="menu-action-item" data-new-session-type="strength">Strength</button>
-          <button class="menu-action-item" data-new-session-type="cardio">Cardio</button>
-          <button class="menu-action-item" data-new-session-type="mobility">Mobility</button>
-          <button class="menu-action-item" data-new-session-type="muay_thai">Muay Thai</button>
-          <button class="menu-action-item" data-new-session-type="other">Other</button>
+        <p id="modal-confirm-msg" class="confirm-message"></p>
+        <div class="confirm-actions">
+          <button id="btn-modal-cancel" type="button" class="btn-secondary" data-i18n="cancel">Cancel</button>
+          <button id="btn-modal-confirm" type="button" class="btn-primary" data-i18n="confirm">Confirm</button>
         </div>
       </div>
     </div>
 
-    <!-- Session Editor More Menu ("⋯") -->
-    <div id="sheet-editor-menu" class="bottom-sheet-overlay" role="dialog" aria-modal="true">
-      <div class="bottom-sheet session-menu-sheet">
-        <div class="menu-action-list">
-          <button id="menu-tpl-duplicate" class="menu-action-item">Duplicate</button>
-          <button id="menu-tpl-reset" class="menu-action-item">Reset to default</button>
-          <button id="menu-tpl-delete" class="menu-action-item" style="color: var(--accent);">Delete</button>
-          <button id="menu-tpl-cancel" class="menu-action-item menu-cancel">Cancel</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Week View Pick Day Session Bottom Sheet -->
-    <div id="sheet-pick-day-session" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="pick-day-session-title">
-      <div class="bottom-sheet">
-        <div class="sheet-header">
-          <h3 id="pick-day-session-title" class="sheet-title">Select Session</h3>
-          <button id="btn-close-pick-day-session" class="btn-action-text">✕</button>
-        </div>
-        <div id="pick-day-session-list" class="pick-day-session-list"></div>
-      </div>
-    </div>
-
-    <!-- Programs Management Bottom Sheet -->
-    <div id="sheet-programs" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="programs-sheet-title">
-      <div class="bottom-sheet">
-        <div class="sheet-header">
-          <h3 id="programs-sheet-title" class="sheet-title">Programs</h3>
-          <button id="btn-close-programs" class="btn-action-text">✕</button>
-        </div>
-        <div id="programs-list-container" class="programs-list-container"></div>
-        <div class="programs-sheet-footer">
-          <button id="btn-prog-new" class="btn-action-text" style="flex: 1; color: var(--accent); font-weight: 700;">+ New program</button>
-          <button id="btn-prog-open-import" class="btn-action-text" style="flex: 1;">Import program</button>
-          <button id="btn-prog-export" class="btn-action-text" style="flex: 1;">Export program</button>
-        </div>
-        <div class="programs-sheet-footer" style="margin-top: 8px;">
-          <button id="btn-prog-import-builtin" class="btn-action-text" style="flex: 1; font-size: 12px;">Import built-in</button>
-          <button id="btn-prog-download-example" class="btn-action-text" style="flex: 1; font-size: 12px;">Download example file</button>
-          <button id="btn-prog-copy-instructions" class="btn-action-text" style="flex: 1; font-size: 12px;">Copy format instructions</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Create New Program Bottom Sheet -->
-    <div id="sheet-create-program" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="create-program-sheet-title">
-      <div class="bottom-sheet">
-        <div class="sheet-header">
-          <h3 id="create-program-sheet-title" class="sheet-title">New Program</h3>
-          <button id="btn-close-create-program" class="btn-action-text">✕</button>
-        </div>
-        <div class="import-program-body">
-          <div class="editor-field-row">
-            <label class="editor-field-label" for="input-new-prog-name">Program name</label>
-            <input type="text" id="input-new-prog-name" class="input-quick-add" maxlength="60" placeholder="e.g. Summer Hypertrophy">
-          </div>
-
-          <div class="editor-field-row" style="margin-top: 8px;">
-            <span class="editor-field-label">Default split</span>
-            <div class="week-variant-selector" role="radiogroup" aria-label="New Program Default Split" style="align-self: flex-start;">
-              <button id="btn-new-prog-split-3day" type="button" class="btn-plan-toggle active" role="radio" aria-checked="true">3-day</button>
-              <button id="btn-new-prog-split-2day" type="button" class="btn-plan-toggle" role="radio" aria-checked="false">2-day</button>
-            </div>
-          </div>
-
-          <div class="editor-field-row" style="margin-top: 8px;">
-            <span class="editor-field-label">Starting point</span>
-            <div style="display: flex; gap: 8px;">
-              <button id="btn-new-prog-mode-blank" type="button" class="btn-action-text active" style="flex: 1; height: 38px;">Start from blank</button>
-              <button id="btn-new-prog-mode-copy" type="button" class="btn-action-text" style="flex: 1; height: 38px;">Copy current program</button>
-            </div>
-          </div>
-
-          <div style="display: flex; gap: 8px; margin-top: 16px;">
-            <button id="btn-create-prog-cancel" type="button" class="btn-action-text" style="flex: 1; height: 42px;">Cancel</button>
-            <button id="btn-create-prog-confirm" type="button" class="btn-primary-action" style="flex: 1; min-height: 42px;">Create &amp; activate</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- First-Load New Program Available Prompt Sheet -->
-    <div id="sheet-new-program-banner" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="new-program-banner-title">
-      <div class="bottom-sheet confirm-sheet">
-        <h3 id="new-program-banner-title" class="sheet-title">New program available: Muay Thai + Strength v1</h3>
-        <p style="margin-top: 8px; color: var(--text-muted); font-size: 13px;">2-day &amp; 3-day Muay Thai + Strength split with Easy run and mobility.</p>
-        <div style="display: flex; gap: var(--space-2); margin-top: var(--space-4);">
-          <button id="btn-new-prog-later" class="btn-action-text" style="flex: 1;">Later</button>
-          <button id="btn-new-prog-activate" class="btn-primary-action" style="flex: 1;">Activate</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Import Program Bottom Sheet -->
-    <div id="sheet-import-program" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="import-program-sheet-title">
-      <div class="bottom-sheet">
-        <div class="sheet-header">
-          <h3 id="import-program-sheet-title" class="sheet-title">Import Program</h3>
-          <button id="btn-close-import-program" class="btn-action-text">✕</button>
-        </div>
-        <div class="import-program-body">
-          <label class="btn-action-text" style="text-align: center; cursor: pointer; width: 100%; box-sizing: border-box;">
-            Choose .json file
-            <input type="file" id="input-import-program-file" accept=".json,application/json" style="display: none;">
-          </label>
-          <div class="editor-field-row" style="margin-top: 8px;">
-            <label class="editor-field-label" for="textarea-import-program-json">Or paste JSON</label>
-            <textarea id="textarea-import-program-json" class="input-quick-add editor-textarea" rows="5" placeholder='{"format":"training-planner-program","version":1,...}'></textarea>
-          </div>
-          <button id="btn-validate-program-json" class="btn-action-text" style="margin-top: 8px; width: 100%;">Validate JSON</button>
-
-          <div id="import-program-errors" class="import-error-list" style="display: none;"></div>
-
-          <div id="import-program-summary" class="import-summary-card" style="display: none;">
-            <div id="import-summary-details" class="import-summary-details"></div>
-            <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
-              <button id="btn-import-prog-activate" class="btn-primary-action" style="width: 100%; min-height: 42px;">Import and activate</button>
-              <div style="display: flex; gap: 8px;">
-                <button id="btn-import-prog-only" class="btn-action-text" style="flex: 1;">Import only</button>
-                <button id="btn-import-prog-cancel" class="btn-action-text" style="flex: 1;">Cancel</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Toast Notification (with Undo) -->
+    <!-- Reusable Toast Bar -->
     <div id="toast-bar" class="toast-bar" role="status" aria-live="polite">
-      <span id="toast-message" class="toast-text"></span>
-      <button id="btn-toast-undo" class="btn-toast-undo">Undo</button>
+      <span id="toast-message"></span>
+      <button id="btn-toast-undo" type="button" class="toast-undo-btn" hidden data-i18n="undo">Undo</button>
     </div>
 
   </div>
 
-  <!-- Scripts: plan.js, storage.js, app.js -->
-  <script src="./data/plan.js"></script>
+  <script src="./i18n.js"></script>
   <script src="./storage.js"></script>
+  <script src="./program-schema.js"></script>
+  <script src="./program-ui.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

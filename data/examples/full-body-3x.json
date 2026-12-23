@@ -1,0 +1,201 @@
+{
+  "format": "training-planner-program",
+  "version": 4,
+  "name": "Full Body 3×",
+  "description": "Balanced 3-day full-body strength plan with alternating emphasis and built-in recovery spacing.",
+  "durationWeeks": 0,
+  "rules": {
+    "minFullRestDaysPerWeek": 2,
+    "avoidConsecutivePairs": [
+      ["full-body", "full-body"]
+    ],
+    "avoidConsecutiveSameSession": true,
+    "notes": [
+      "Leave at least one day between full-body strength sessions.",
+      "Stop sets with 1–2 solid reps in reserve (RIR 1–2)."
+    ]
+  },
+  "phases": [],
+  "sessions": [
+    {
+      "id": "fb-a",
+      "title": "Full Body A",
+      "subtitle": "Squat, horizontal push & pull",
+      "type": "strength",
+      "durationText": "± 55 min",
+      "weeklyTarget": 1,
+      "priority": 1,
+      "loadTags": ["full-body", "lower"],
+      "preferredDays": [0],
+      "warmup": [
+        { "name": "Light cycling or rowing", "durationSec": 300 },
+        { "name": "World's greatest stretch", "reps": 5, "perSide": true },
+        { "name": "Ramp-up sets for first compound lift", "sets": 2 }
+      ],
+      "main": [
+        {
+          "exercise": "Goblet or barbell back squat",
+          "sets": 3,
+          "repMin": 6,
+          "repMax": 10,
+          "restSec": 120,
+          "alternatives": ["Leg press"]
+        },
+        {
+          "exercise": "Flat dumbbell bench press",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 90,
+          "alternatives": ["Barbell bench press", "Push-up"]
+        },
+        {
+          "exercise": "Chest-supported dumbbell row",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 90,
+          "alternatives": ["Seated cable row"]
+        },
+        {
+          "exercise": "Romanian deadlift",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 10,
+          "restSec": 120
+        },
+        {
+          "exercise": "Dead bug",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 10,
+          "perSide": true,
+          "restSec": 60
+        }
+      ],
+      "cooldown": [
+        { "name": "Easy walk and deep nasal breathing", "durationSec": 180 }
+      ]
+    },
+    {
+      "id": "fb-b",
+      "title": "Full Body B",
+      "subtitle": "Hinge, vertical push & pull",
+      "type": "strength",
+      "durationText": "± 55 min",
+      "weeklyTarget": 1,
+      "priority": 2,
+      "loadTags": ["full-body", "lower"],
+      "preferredDays": [2],
+      "warmup": [
+        { "name": "Light cardio", "durationSec": 300 },
+        { "name": "Band pull-aparts", "reps": 15 },
+        { "name": "Ramp-up sets for hinge", "sets": 2 }
+      ],
+      "main": [
+        {
+          "exercise": "Trap bar or conventional deadlift",
+          "sets": 3,
+          "repMin": 5,
+          "repMax": 8,
+          "restSec": 150,
+          "alternatives": ["Romanian deadlift"]
+        },
+        {
+          "exercise": "Overhead dumbbell press",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 90
+        },
+        {
+          "exercise": "Lat pulldown",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 90,
+          "alternatives": ["Assisted pull-up"]
+        },
+        {
+          "exercise": "Reverse lunge",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 10,
+          "perSide": true,
+          "restSec": 90
+        },
+        {
+          "exercise": "Plank",
+          "sets": 3,
+          "durationSec": 45,
+          "restSec": 60
+        }
+      ],
+      "cooldown": [
+        { "name": "Couch stretch", "durationSec": 45, "perSide": true }
+      ]
+    },
+    {
+      "id": "fb-c",
+      "title": "Full Body C",
+      "subtitle": "Unilateral lower body & upper accessories",
+      "type": "strength",
+      "durationText": "± 50 min",
+      "weeklyTarget": 1,
+      "priority": 3,
+      "loadTags": ["full-body", "lower"],
+      "preferredDays": [4],
+      "warmup": [
+        { "name": "Easy incline walk or bike", "durationSec": 300 },
+        { "name": "Glute bridges", "reps": 12 },
+        { "name": "Light warm-up sets", "sets": 2 }
+      ],
+      "main": [
+        {
+          "exercise": "Bulgarian split squat",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "perSide": true,
+          "restSec": 90,
+          "alternatives": ["Leg press"]
+        },
+        {
+          "exercise": "Incline dumbbell press",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 90
+        },
+        {
+          "exercise": "One-arm dumbbell row",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 12,
+          "perSide": true,
+          "restSec": 75
+        },
+        {
+          "exercise": "Hamstring curl",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 12,
+          "restSec": 60
+        },
+        {
+          "exercise": "Face pull",
+          "sets": 3,
+          "repMin": 12,
+          "repMax": 15,
+          "restSec": 60
+        }
+      ],
+      "cooldown": [
+        { "name": "Thoracic rotation stretch", "reps": 6, "perSide": true }
+      ]
+    }
+  ],
+  "microRoutines": [],
+  "weeklyOverrides": {},
+  "benchmarks": []
+}

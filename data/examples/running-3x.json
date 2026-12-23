@@ -1,0 +1,98 @@
+{
+  "format": "training-planner-program",
+  "version": 4,
+  "name": "Running 3× (8-Week Build)",
+  "description": "Progressive 8-week running block combining two easy aerobic runs with one weekly interval session.",
+  "durationWeeks": 8,
+  "rules": {
+    "minFullRestDaysPerWeek": 2,
+    "avoidConsecutivePairs": [
+      ["intervals-hard", "intervals-hard"],
+      ["lower", "intervals-hard"]
+    ],
+    "avoidConsecutiveSameSession": false,
+    "notes": [
+      "Easy runs stay strictly at conversational pace (full sentences).",
+      "Start every interval session with 10 min easy warm-up jog and end with 5 min cooldown."
+    ]
+  },
+  "phases": [
+    {
+      "id": "base-build",
+      "name": "Aerobic Base",
+      "weeks": [1, 2, 3],
+      "note": "Build steady weekly volume at an easy conversational effort."
+    },
+    {
+      "id": "threshold-build",
+      "name": "Speed & Threshold",
+      "weeks": [4, 5, 6, 7],
+      "note": "Intervals lengthen while easy runs stay relaxed."
+    },
+    {
+      "id": "taper-test",
+      "name": "Taper & Test",
+      "weeks": [8],
+      "note": "Short sharp intervals early in the week, then retest your 5 km pace."
+    }
+  ],
+  "sessions": [
+    {
+      "id": "easy-run",
+      "title": "Easy Run",
+      "subtitle": "Conversational aerobic base",
+      "type": "cardio",
+      "durationText": "30–40 min",
+      "weeklyTarget": 2,
+      "priority": 1,
+      "loadTags": ["aerobic-easy"],
+      "preferredDays": [1, 6],
+      "defaultVariant": "run",
+      "defaultDurationMin": 35,
+      "note": "Keep breathing controlled. Walk briefly if needed to stay easy."
+    },
+    {
+      "id": "interval-run",
+      "title": "Interval Run",
+      "subtitle": "Weekly speed progression",
+      "type": "intervals",
+      "durationText": "30–40 min",
+      "weeklyTarget": 1,
+      "priority": 2,
+      "loadTags": ["intervals-hard"],
+      "preferredDays": [3],
+      "defaultVariant": "run",
+      "defaultDurationMin": 32,
+      "protocol": "6×1 min strong, 2 min easy jog",
+      "note": "Controlled strong effort — the final rep should match the first."
+    }
+  ],
+  "microRoutines": [
+    {
+      "id": "runner-mobility",
+      "title": "Ankle & Hip Mobility",
+      "durationText": "8 min",
+      "weeklyTarget": 3,
+      "items": [
+        { "name": "Knee-to-wall ankle mobilization", "sets": 2, "reps": 10, "perSide": true },
+        { "name": "Leg swings (front-to-back & side)", "sets": 2, "reps": 10, "perSide": true },
+        { "name": "Hip flexor stretch", "sets": 2, "durationSec": 40, "perSide": true },
+        { "name": "Calf eccentric lowers", "sets": 2, "reps": 10, "perSide": true }
+      ]
+    }
+  ],
+  "weeklyOverrides": {
+    "1": { "interval-run": { "protocol": "6×1 min strong, 2 min easy jog" } },
+    "2": { "interval-run": { "protocol": "8×1 min strong, 90s easy jog" } },
+    "3": { "interval-run": { "protocol": "5×2 min strong, 90s easy jog" } },
+    "4": { "interval-run": { "protocol": "4×3 min strong, 2 min easy jog" } },
+    "5": { "interval-run": { "protocol": "5×3 min strong, 2 min easy jog" } },
+    "6": { "interval-run": { "protocol": "4×4 min strong, 2 min easy jog" } },
+    "7": { "interval-run": { "protocol": "3×6 min threshold, 2 min easy jog" } },
+    "8": { "interval-run": { "protocol": "4×1 min crisp strides, 2 min easy jog" } }
+  },
+  "benchmarks": [
+    { "id": "run-5k", "name": "5 km time trial", "unit": "mm:ss" },
+    { "id": "easy-pace-30m", "name": "30 min easy run distance", "unit": "km" }
+  ]
+}

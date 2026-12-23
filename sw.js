@@ -1,16 +1,23 @@
 // bump CACHE_VERSION on every release
-const CACHE_VERSION = 'training-planner-v2.6';
+const CACHE_VERSION = 'training-planner-v4-phase1';
 const CACHE_NAME = CACHE_VERSION;
 
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
-  './app.js',
+  './i18n.js',
   './storage.js',
-  './data/plan.js',
-  './data/programs/muaythai-strength-v1.json',
+  './program-schema.js',
+  './program-ui.js',
+  './app.js',
   './manifest.webmanifest',
+  './data/examples/full-body-3x.json',
+  './data/examples/upper-lower-4x.json',
+  './data/examples/ppl-6x.json',
+  './data/examples/running-3x.json',
+  './data/examples/hybrid-4x.json',
+  './data/examples/muay-thai-sc-8w.json',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -21,7 +28,15 @@ const APP_SHELL_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(APP_SHELL_ASSETS);
+      return Promise.all(
+        APP_SHELL_ASSETS.map(async (url) => {
+          const response = await fetch(new Request(url, { cache: 'reload' }));
+          if (!response.ok) {
+            throw new Error(`Failed to fetch ${url} during SW install: ${response.status}`);
+          }
+          return cache.put(url, response);
+        })
+      );
     }).then(() => self.skipWaiting())
   );
 });

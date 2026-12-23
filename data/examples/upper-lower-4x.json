@@ -1,0 +1,247 @@
+{
+  "format": "training-planner-program",
+  "version": 4,
+  "name": "Upper / Lower 4×",
+  "description": "Classic 4-day upper/lower split separating heavy lower-body sessions from upper push/pull work.",
+  "durationWeeks": 0,
+  "rules": {
+    "minFullRestDaysPerWeek": 2,
+    "avoidConsecutivePairs": [
+      ["lower", "lower"]
+    ],
+    "avoidConsecutiveSameSession": true,
+    "notes": [
+      "Avoid scheduling Lower A and Lower B on consecutive days.",
+      "Progress weight once you hit the top of the rep range across all sets with clean form."
+    ]
+  },
+  "phases": [],
+  "sessions": [
+    {
+      "id": "upper-a",
+      "title": "Upper A",
+      "subtitle": "Horizontal push & pull focus",
+      "type": "strength",
+      "durationText": "± 55 min",
+      "weeklyTarget": 1,
+      "priority": 1,
+      "loadTags": ["push", "pull"],
+      "preferredDays": [0],
+      "warmup": [
+        { "name": "Easy rowing or cross-trainer", "durationSec": 240 },
+        { "name": "Band dislocates", "reps": 12 },
+        { "name": "Ramp-up sets for bench press", "sets": 2 }
+      ],
+      "main": [
+        {
+          "exercise": "Barbell bench press",
+          "sets": 3,
+          "repMin": 6,
+          "repMax": 8,
+          "restSec": 120,
+          "alternatives": ["Dumbbell bench press"]
+        },
+        {
+          "exercise": "Seated cable row",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 90
+        },
+        {
+          "exercise": "Overhead dumbbell press",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 10,
+          "restSec": 90
+        },
+        {
+          "exercise": "Lat pulldown",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 90
+        },
+        {
+          "exercise": "Dumbbell lateral raise",
+          "sets": 3,
+          "repMin": 12,
+          "repMax": 15,
+          "restSec": 60
+        }
+      ],
+      "cooldown": []
+    },
+    {
+      "id": "lower-a",
+      "title": "Lower A",
+      "subtitle": "Squat focus & posterior chain",
+      "type": "strength",
+      "durationText": "± 55 min",
+      "weeklyTarget": 1,
+      "priority": 2,
+      "loadTags": ["lower"],
+      "preferredDays": [1],
+      "warmup": [
+        { "name": "Easy cycling", "durationSec": 240 },
+        { "name": "Leg swings", "reps": 10, "perSide": true },
+        { "name": "Ramp-up sets for squat", "sets": 2 }
+      ],
+      "main": [
+        {
+          "exercise": "Back squat",
+          "sets": 3,
+          "repMin": 6,
+          "repMax": 8,
+          "restSec": 150,
+          "alternatives": ["Bulgarian split squat", "Leg press"]
+        },
+        {
+          "exercise": "Romanian deadlift",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 10,
+          "restSec": 120
+        },
+        {
+          "exercise": "Walking lunge",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 12,
+          "perSide": true,
+          "restSec": 90
+        },
+        {
+          "exercise": "Standing calf raise",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 15,
+          "restSec": 60
+        },
+        {
+          "exercise": "Hanging knee raise",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 15,
+          "restSec": 60
+        }
+      ],
+      "cooldown": []
+    },
+    {
+      "id": "upper-b",
+      "title": "Upper B",
+      "subtitle": "Vertical push/pull & arms",
+      "type": "strength",
+      "durationText": "± 55 min",
+      "weeklyTarget": 1,
+      "priority": 3,
+      "loadTags": ["push", "pull"],
+      "preferredDays": [3],
+      "warmup": [
+        { "name": "Easy cardio", "durationSec": 240 },
+        { "name": "Scapular pull-ups", "reps": 8 },
+        { "name": "Ramp-up sets for press", "sets": 2 }
+      ],
+      "main": [
+        {
+          "exercise": "Incline dumbbell press",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 90
+        },
+        {
+          "exercise": "Pull-up or assisted pull-up",
+          "sets": 3,
+          "repMin": 6,
+          "repMax": 10,
+          "restSec": 120,
+          "alternatives": ["Lat pulldown"]
+        },
+        {
+          "exercise": "Chest-supported row",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 12,
+          "restSec": 90
+        },
+        {
+          "exercise": "Cable triceps pushdown",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 15,
+          "restSec": 60
+        },
+        {
+          "exercise": "Incline dumbbell curl",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 12,
+          "restSec": 60
+        }
+      ],
+      "cooldown": []
+    },
+    {
+      "id": "lower-b",
+      "title": "Lower B",
+      "subtitle": "Hinge focus & single-leg strength",
+      "type": "strength",
+      "durationText": "± 55 min",
+      "weeklyTarget": 1,
+      "priority": 4,
+      "loadTags": ["lower"],
+      "preferredDays": [4],
+      "warmup": [
+        { "name": "Easy cycling", "durationSec": 240 },
+        { "name": "Glute bridges", "reps": 10 },
+        { "name": "Ramp-up sets for deadlift", "sets": 2 }
+      ],
+      "main": [
+        {
+          "exercise": "Deadlift",
+          "sets": 3,
+          "repMin": 5,
+          "repMax": 6,
+          "restSec": 180,
+          "alternatives": ["Trap bar deadlift"]
+        },
+        {
+          "exercise": "Bulgarian split squat",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 10,
+          "perSide": true,
+          "restSec": 90
+        },
+        {
+          "exercise": "Lying hamstring curl",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 12,
+          "restSec": 60
+        },
+        {
+          "exercise": "Seated calf raise",
+          "sets": 3,
+          "repMin": 12,
+          "repMax": 15,
+          "restSec": 60
+        },
+        {
+          "exercise": "Pallof press",
+          "sets": 3,
+          "repMin": 10,
+          "repMax": 12,
+          "perSide": true,
+          "restSec": 60
+        }
+      ],
+      "cooldown": []
+    }
+  ],
+  "microRoutines": [],
+  "weeklyOverrides": {},
+  "benchmarks": []
+}

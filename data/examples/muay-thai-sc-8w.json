@@ -1,0 +1,312 @@
+{
+  "format": "training-planner-program",
+  "version": 4,
+  "name": "Muay Thai S&C — 8-Weken Voorbeeldplan",
+  "description": "8-weken voorbeeldplan voor kracht, explosiviteit, conditie en heupmobiliteit rondom clubtrainingen.",
+  "durationWeeks": 8,
+  "rules": {
+    "minFullRestDaysPerWeek": 1,
+    "avoidConsecutivePairs": [
+      ["full-body", "full-body"],
+      ["lower", "lower"],
+      ["lower", "intervals-hard"],
+      ["full-body", "intervals-hard"],
+      ["club-sport", "intervals-hard"]
+    ],
+    "avoidConsecutiveSameSession": true,
+    "notes": [
+      "Muay thai komt eerst: schrap bij vermoeidheid of tijdgebrek iets van de rest, niet de clubtraining.",
+      "Niet tot falen: stop een set met 1–2 nette herhalingen over.",
+      "Opwarmen mag je niet slopen: na de warming-up moet je nog gewoon kunnen praten.",
+      "Laat minstens 3 uur (of een andere dag) tussen zware intervals en krachttraining.",
+      "Ging je vrijdag naar de club en ben je zaterdag moe: kies rustige cardio i.p.v. intervals.",
+      "Gewicht verhogen: haal je in alle sets de bovenkant van de rep-range met minstens 1 rep over, verhoog dan de volgende keer."
+    ]
+  },
+  "phases": [
+    {
+      "id": "phase-1",
+      "name": "Opbouw",
+      "weeks": [1, 2],
+      "strengthOverrides": { "setsDelta": -1, "targetRir": "3" },
+      "note": "Start met 2 sets per oefening, 3 reps over en lichte intervals."
+    },
+    {
+      "id": "phase-2",
+      "name": "Opbouw & Progressie",
+      "weeks": [3, 4, 5, 6, 7],
+      "strengthOverrides": { "setsDelta": 0, "targetRir": "1-2" },
+      "note": "Volledige sets met 1–2 reps over; intervals bouwen per week op."
+    },
+    {
+      "id": "phase-3",
+      "name": "Deload & Testweek",
+      "weeks": [8],
+      "strengthOverrides": { "setsDelta": -1, "targetRir": "3" },
+      "note": "2 sets op zelfde gewicht, 3 reps over, 1 korte intervalsessie, daarna testen."
+    }
+  ],
+  "sessions": [
+    {
+      "id": "strength-a",
+      "title": "Kracht A",
+      "subtitle": "Explosiviteit, onderlichaam & horizontale push/pull",
+      "type": "strength",
+      "durationText": "± 60 min",
+      "weeklyTarget": 1,
+      "priority": 1,
+      "loadTags": ["full-body", "lower"],
+      "preferredDays": [1],
+      "warmup": [
+        { "name": "Heel rustig fietsen of crosstrainer", "durationSec": 240 },
+        { "name": "Beenzwaaien per richting", "reps": 10, "perSide": true },
+        { "name": "Glute bridges", "reps": 10 },
+        { "name": "90/90-wissels", "reps": 5, "perSide": true },
+        { "name": "2 lichte opbouwsets van je eerste zware oefening", "sets": 2 }
+      ],
+      "main": [
+        {
+          "exercise": "Pogo hops",
+          "sets": 3,
+          "repMin": 15,
+          "repMax": 15,
+          "restSec": 60,
+          "tip": "Zacht en kort op de grond (of 3×45s touwspringen).",
+          "alternatives": ["Touwspringen buiten (3×45s)"]
+        },
+        {
+          "exercise": "Broad jump buiten",
+          "sets": 3,
+          "repMin": 4,
+          "repMax": 4,
+          "restSec": 90,
+          "tip": "Elke sprong vol, niet moe worden.",
+          "alternatives": ["Snelle step-up"]
+        },
+        {
+          "exercise": "Bulgarian split squat met dumbbells",
+          "sets": 3,
+          "repMin": 6,
+          "repMax": 10,
+          "perSide": true,
+          "restSec": 90,
+          "tip": "Vervangt de squat met stang in de nek.",
+          "alternatives": ["Goblet squat"]
+        },
+        {
+          "exercise": "Bench press vlak",
+          "sets": 3,
+          "repMin": 6,
+          "repMax": 10,
+          "restSec": 120,
+          "tip": "Alleen? Hou zeker 2 over en gebruik steunen als je die hebt."
+        },
+        {
+          "exercise": "Romanian deadlift",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 8,
+          "restSec": 120,
+          "tip": "Rug neutraal, heupen naar achter."
+        },
+        {
+          "exercise": "Seated cable row",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 90
+        },
+        {
+          "exercise": "Kuitheffen op 1 been met dumbbell",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "perSide": true,
+          "restSec": 60,
+          "tempo": "3-0-3",
+          "tip": "3 sec omhoog, 3 sec omlaag (achillespees)."
+        },
+        {
+          "exercise": "Hangende knieheffen aan power tower",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 60,
+          "tip": "Zonder zwaaien."
+        }
+      ],
+      "cooldown": []
+    },
+    {
+      "id": "strength-b",
+      "title": "Kracht B",
+      "subtitle": "Explosiviteit, hinge, verticale push/pull & pezen/nek",
+      "type": "strength",
+      "durationText": "± 60 min",
+      "weeklyTarget": 1,
+      "priority": 2,
+      "loadTags": ["full-body", "lower"],
+      "preferredDays": [3],
+      "warmup": [
+        { "name": "Heel rustig fietsen of crosstrainer", "durationSec": 240 },
+        { "name": "Beenzwaaien per richting", "reps": 10, "perSide": true },
+        { "name": "Glute bridges", "reps": 10 },
+        { "name": "90/90-wissels", "reps": 5, "perSide": true },
+        { "name": "2 lichte opbouwsets van je eerste zware oefening", "sets": 2 }
+      ],
+      "main": [
+        {
+          "exercise": "Explosieve push-up",
+          "sets": 3,
+          "repMin": 5,
+          "repMax": 5,
+          "restSec": 90,
+          "tip": "Handen op de bank als het zwaar is; zo snel mogelijk wegduwen."
+        },
+        {
+          "exercise": "Cable rotatie (laag naar hoog)",
+          "sets": 3,
+          "repMin": 6,
+          "repMax": 6,
+          "perSide": true,
+          "restSec": 60,
+          "tip": "Draai vanuit voet en heup, snel."
+        },
+        {
+          "exercise": "Deadlift",
+          "sets": 3,
+          "repMin": 5,
+          "repMax": 5,
+          "restSec": 150,
+          "tip": "Techniek voor gewicht (2–3 min rust)."
+        },
+        {
+          "exercise": "Zittende dumbbell shoulder press (90°)",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 10,
+          "restSec": 90
+        },
+        {
+          "exercise": "Lat pulldown",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 90
+        },
+        {
+          "exercise": "Liggende hamstring curl",
+          "sets": 3,
+          "repMin": 8,
+          "repMax": 12,
+          "restSec": 60,
+          "tip": "Traag laten zakken."
+        },
+        {
+          "exercise": "Leg extension (halverwege vasthouden)",
+          "sets": 4,
+          "durationSec": 30,
+          "restSec": 60,
+          "tip": "Zwaar maar pijnvrij (kniepees)."
+        },
+        {
+          "exercise": "Copenhagen plank (knie op bank)",
+          "sets": 3,
+          "durationSec": 20,
+          "perSide": true,
+          "restSec": 45,
+          "tip": "2–3×15–20s per kant (binnenkant dij). Duurt de training >60 min, doe de laatste twee oefeningen na je heuproutine."
+        },
+        {
+          "exercise": "Nek isometrisch (4 richtingen)",
+          "sets": 2,
+          "durationSec": 10,
+          "perSide": false,
+          "restSec": 0,
+          "tip": "Duwen tegen je hand in 4 richtingen (per richting 10s), rustig opbouwen. Mag ook na je heuproutine."
+        }
+      ],
+      "cooldown": []
+    },
+    {
+      "id": "aerobic-base",
+      "title": "Rustige cardio",
+      "subtitle": "Praattempo / aerobe basis",
+      "type": "cardio",
+      "durationText": "30–40 min",
+      "weeklyTarget": 1,
+      "priority": 3,
+      "loadTags": ["aerobic-easy"],
+      "preferredDays": [6],
+      "defaultVariant": "bike",
+      "defaultDurationMin": 35,
+      "note": "Praattempo (volle zinnen kunnen praten). Liefst fiets of crosstrainer; bij lopen rustig tempo (~7 min/km of trager met wandelstukken), geen records."
+    },
+    {
+      "id": "intervals",
+      "title": "Intervals",
+      "subtitle": "Conditie-opbouw per week",
+      "type": "intervals",
+      "durationText": "25–35 min",
+      "weeklyTarget": 1,
+      "priority": 4,
+      "loadTags": ["intervals-hard"],
+      "preferredDays": [5],
+      "defaultVariant": "bike",
+      "defaultDurationMin": 30,
+      "protocol": "8×20s hard, 100s rustig (fiets)",
+      "note": "Begin met 8 min rustig opwarmen en eindig met 5 min uitbollen. Stevig = zwaar, maar de laatste ronde even goed als de eerste."
+    }
+  ],
+  "microRoutines": [
+    {
+      "id": "hip-mobility",
+      "title": "Heupen & flexibiliteit",
+      "durationText": "10 min",
+      "weeklyTarget": 3,
+      "items": [
+        { "name": "90/90-wissels", "sets": 2, "reps": 6, "perSide": true },
+        { "name": "Couch stretch (heupbuiger)", "sets": 2, "durationSec": 45, "perSide": true },
+        { "name": "Adductor rockbacks", "sets": 2, "reps": 10, "perSide": true },
+        { "name": "Cossack squat", "sets": 2, "reps": 6, "perSide": true },
+        { "name": "Knie hoog in roundhouse-positie vasthouden, steun aan muur", "sets": 3, "durationSec": 10, "perSide": true },
+        { "name": "Trage teep en trage roundhouse", "sets": 2, "reps": 5, "perSide": true }
+      ]
+    }
+  ],
+  "weeklyOverrides": {
+    "1": {
+      "intervals": { "protocol": "8×20s hard, 100s rustig (fiets)", "defaultVariant": "bike" }
+    },
+    "2": {
+      "intervals": { "protocol": "8×20s hard, 100s rustig (fiets)", "defaultVariant": "bike" }
+    },
+    "3": {
+      "intervals": { "protocol": "4×2 min stevig, 1 min rust (bokszak)", "defaultVariant": "bag" }
+    },
+    "4": {
+      "intervals": { "protocol": "4×3 min stevig, 2 min rust (fiets of crosstrainer)", "defaultVariant": "bike" }
+    },
+    "5": {
+      "intervals": { "protocol": "5×2 min, 1 min rust, elke 30s een uitbarsting van 8s (bokszak)", "defaultVariant": "bag" }
+    },
+    "6": {
+      "intervals": { "protocol": "5×3 min stevig, 2 min rust (fiets of loopband)", "defaultVariant": "bike" }
+    },
+    "7": {
+      "intervals": { "protocol": "6×2 min, 1 min rust, elke 20s een uitbarsting van 6s (bokszak)", "defaultVariant": "bag" }
+    },
+    "8": {
+      "intervals": { "protocol": "6×20s hard, 100s rustig (fiets)", "defaultVariant": "bike" }
+    }
+  },
+  "benchmarks": [
+    { "id": "bench-test", "name": "Bench press (2 over)", "unit": "kg × reps" },
+    { "id": "deadlift-test", "name": "Deadlift (2 over)", "unit": "kg × reps" },
+    { "id": "burpee-lunge-hr", "name": "15 burpees + 15 lunges (hersteltijd)", "unit": "sec" },
+    { "id": "bike-10m", "name": "Fiets 10 min rustig tempo", "unit": "km" },
+    { "id": "bag-5x2", "name": "5×2 min bokszak (zwaarte)", "unit": "RPE 1–10" },
+    { "id": "roundhouse-height", "name": "Hoogste nette roundhouse (L / R)", "unit": "cm / niveau" },
+    { "id": "bodyweight", "name": "Lichaamsgewicht", "unit": "kg" }
+  ]
+}
