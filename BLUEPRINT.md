@@ -258,9 +258,9 @@ De volgende onderdelen zijn bewust opgenomen in v4 maar moeten door de gebruiker
 - [x] Basis `Program`-tab (actief programma bekijken, programma wisselen/importeren, dag- en herstelprofiel aanpassen)
 
 ### Fase 2 — Adaptieve "Next Up"-Motor & `Today`-Scherm
-- [ ] Pacing-berekening (`openSessions`, `freeDaysLeft`, `slack`, 3 urgentiestatussen + fallback-prioriteit enkel bij `slack < 0`)
-- [ ] Relatieve herstel- en conflictmotor (48u log-lookback, `recoveryProfile`, `avoidConsecutivePairs`, clubdag-belasting)
-- [ ] `Today`-scherm met Pacing-balk, 1 hoofdaanbeveling met uitleg, "Of kies iets anders", clubdag-kaart (check-in / niet geweest) en zwevende Micro-routines
+- [x] Pacing-berekening (`openSessions`, `freeDaysLeft`, `slack`, 3 urgentiestatussen + fallback-prioriteit enkel bij `slack < 0`)
+- [x] Relatieve herstel- en conflictmotor (48u log-lookback, `recoveryProfile`, `avoidConsecutivePairs`, clubdag-belasting)
+- [x] `Today`-scherm met Pacing-balk, 1 hoofdaanbeveling met uitleg, "Of kies iets anders", clubdag-kaart (check-in / niet geweest) en zwevende Micro-routines
 
 ### Fase 3 — Active Focus Workout-Logger
 - [ ] Kracht Active Focus Flow (1 oefening in beeld, voortgangsbalk, Overzicht-sheet, 1-tik sets, `Up Next`-balk)

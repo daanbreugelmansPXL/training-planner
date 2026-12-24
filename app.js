@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = 'v4.1-phase1';
+  const APP_VERSION = 'v4.2-phase2';
   const VALID_TABS = ['today', 'program', 'progress'];
 
   const state = {
@@ -132,6 +132,15 @@
     el.appendChild(card);
   }
 
+  function renderTodayTab() {
+    const el = document.getElementById('today-content');
+    if (window.TodayUI && typeof window.TodayUI.renderTodayView === 'function') {
+      window.TodayUI.renderTodayView(el);
+    } else {
+      renderEmptyView('today-content', 'empty_today_title', 'empty_today_sub');
+    }
+  }
+
   function renderProgramTab() {
     const el = document.getElementById('program-content');
     if (window.ProgramUI && typeof window.ProgramUI.renderProgramView === 'function') {
@@ -143,7 +152,7 @@
 
   function renderActiveTabContent() {
     if (state.activeTab === 'today') {
-      renderEmptyView('today-content', 'empty_today_title', 'empty_today_sub');
+      renderTodayTab();
     } else if (state.activeTab === 'program') {
       renderProgramTab();
     } else if (state.activeTab === 'progress') {
@@ -253,6 +262,9 @@
       if (window.ProgramUI && typeof window.ProgramUI.rerenderIfOpen === 'function') {
         window.ProgramUI.rerenderIfOpen();
       }
+      if (window.TodayUI && typeof window.TodayUI.rerenderIfOpen === 'function') {
+        window.TodayUI.rerenderIfOpen();
+      }
     }
 
     if (window.ProgramUI && typeof window.ProgramUI.init === 'function') {
@@ -263,6 +275,15 @@
         setLanguage: setLanguagePreference,
         switchTab,
         renderProgramTab
+      });
+    }
+
+    if (window.TodayUI && typeof window.TodayUI.init === 'function') {
+      window.TodayUI.init({
+        onStateChange: () => {
+          state.data = StorageService.getStateSync();
+        },
+        switchTab
       });
     }
 
@@ -343,6 +364,9 @@
             renderActiveTabContent();
             if (window.ProgramUI && typeof window.ProgramUI.rerenderIfOpen === 'function') {
               window.ProgramUI.rerenderIfOpen();
+            }
+            if (window.TodayUI && typeof window.TodayUI.rerenderIfOpen === 'function') {
+              window.TodayUI.rerenderIfOpen();
             }
             showToast(tr('backup_imported_toast'));
           } catch (err) {

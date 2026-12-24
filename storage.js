@@ -10,6 +10,11 @@
 
   const VALID_RECOVERY_PROFILES = ['balanced', 'high-volume-split', 'recovery-first'];
   const VALID_PROGRAM_SOURCES = ['preset', 'imported'];
+  const VALID_DAY_OVERRIDE_MODES = ['free', 'blocked', 'club'];
+  const VALID_LOG_KINDS = ['session', 'club', 'micro'];
+  const VALID_LOG_SESSION_TYPES = ['strength', 'cardio', 'intervals', 'club', 'micro'];
+  const ISO_WEEK_RE = /^\d{4}-W\d{2}$/;
+  const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
   function createInitialState() {
     return {
@@ -30,6 +35,7 @@
       },
       activeProgramId: null,
       programs: [],
+      weekOverrides: {},
       logs: [],
       benchmarks: []
     };
@@ -113,6 +119,96 @@
     return out;
   }
 
+  function normalizeWeekOverrides(rawOverrides) {
+    if (!rawOverrides || typeof rawOverrides !== 'object' || Array.isArray(rawOverrides)) {
+      return {};
+    }
+    const out = {};
+    Object.keys(rawOverrides).forEach((isoWeek) => {
+      if (!ISO_WEEK_RE.test(isoWeek)) return;
+      const entry = rawOverrides[isoWeek];
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+
+      const noClub = Boolean(entry.noClub);
+      const restWeek = Boolean(entry.restWeek);
+      const days = {};
+      if (entry.days && typeof entry.days === 'object' && !Array.isArray(entry.days)) {
+        Object.keys(entry.days).forEach((dateKey) => {
+          if (!DATE_KEY_RE.test(dateKey)) return;
+          const mode = entry.days[dateKey];
+          if (VALID_DAY_OVERRIDE_MODES.includes(mode)) {
+            days[dateKey] = mode;
+          }
+        });
+      }
+
+      if (noClub || restWeek || Object.keys(days).length > 0) {
+        out[isoWeek] = { noClub, restWeek, days };
+      }
+    });
+    return out;
+  }
+
+  function generateLogId() {
+    const rand = Math.random().toString(36).slice(2, 8);
+    return `log-${Date.now()}-${rand}`;
+  }
+
+  function normalizeLogEntry(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : generateLogId();
+    const kind = VALID_LOG_KINDS.includes(raw.kind) ? raw.kind : 'session';
+    const sessionType = VALID_LOG_SESSION_TYPES.includes(raw.sessionType)
+      ? raw.sessionType
+      : (kind === 'club' ? 'club' : (kind === 'micro' ? 'micro' : 'strength'));
+    const dateKey = typeof raw.dateKey === 'string' && DATE_KEY_RE.test(raw.dateKey) ? raw.dateKey : null;
+    const isoWeek = typeof raw.isoWeek === 'string' && ISO_WEEK_RE.test(raw.isoWeek) ? raw.isoWeek : null;
+    if (!dateKey || !isoWeek) return null;
+
+    let rpe = null;
+    if (typeof raw.rpe === 'number' && Number.isFinite(raw.rpe)) {
+      const clamped = Math.round(raw.rpe);
+      if (clamped >= 1 && clamped <= 10) rpe = clamped;
+    }
+
+    const loadTags = Array.isArray(raw.loadTags)
+      ? Array.from(new Set(raw.loadTags.filter((t) => typeof t === 'string' && t.trim()).map((t) => t.trim())))
+      : [];
+
+    const details = raw.details && typeof raw.details === 'object' && !Array.isArray(raw.details)
+      ? cloneValue(raw.details)
+      : null;
+
+    return {
+      id,
+      kind,
+      programId: typeof raw.programId === 'string' && raw.programId.trim() ? raw.programId.trim() : null,
+      sessionId: typeof raw.sessionId === 'string' && raw.sessionId.trim() ? raw.sessionId.trim() : null,
+      sessionType,
+      title: typeof raw.title === 'string' ? raw.title.trim() : '',
+      dateKey,
+      isoWeek,
+      completedAt: typeof raw.completedAt === 'string' && raw.completedAt ? raw.completedAt : new Date().toISOString(),
+      loadTags,
+      rpe,
+      note: typeof raw.note === 'string' ? raw.note : '',
+      details
+    };
+  }
+
+  function normalizeLogs(rawLogs) {
+    if (!Array.isArray(rawLogs)) return [];
+    const seen = new Set();
+    const out = [];
+    rawLogs.forEach((raw) => {
+      const entry = normalizeLogEntry(raw);
+      if (!entry || seen.has(entry.id)) return;
+      seen.add(entry.id);
+      out.push(entry);
+    });
+    return out;
+  }
+
   function normalizeState(raw) {
     const base = createInitialState();
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -155,7 +251,8 @@
       },
       activeProgramId,
       programs,
-      logs: Array.isArray(raw.logs) ? cloneValue(raw.logs) : [],
+      weekOverrides: normalizeWeekOverrides(raw.weekOverrides),
+      logs: normalizeLogs(raw.logs),
       benchmarks: Array.isArray(raw.benchmarks) ? cloneValue(raw.benchmarks) : []
     };
   }
@@ -356,6 +453,79 @@
       }
       const saved = await this.saveState(current);
       return saved.programs.find((p) => p.id === target.id) || null;
+    },
+
+    async setDayOverride(isoWeek, dateKey, modeOrNull) {
+      if (!ISO_WEEK_RE.test(isoWeek) || !DATE_KEY_RE.test(dateKey)) return this.getStateSync();
+      const current = cloneValue(this.getStateSync());
+      const existing = current.weekOverrides[isoWeek] || { noClub: false, restWeek: false, days: {} };
+      if (!existing.days || typeof existing.days !== 'object') existing.days = {};
+
+      if (modeOrNull === null || modeOrNull === undefined) {
+        delete existing.days[dateKey];
+      } else if (VALID_DAY_OVERRIDE_MODES.includes(modeOrNull)) {
+        existing.days[dateKey] = modeOrNull;
+      }
+
+      if (existing.noClub || existing.restWeek || Object.keys(existing.days).length > 0) {
+        current.weekOverrides[isoWeek] = existing;
+      } else {
+        delete current.weekOverrides[isoWeek];
+      }
+      return this.saveState(current);
+    },
+
+    async setWeekFlags(isoWeek, flags) {
+      if (!ISO_WEEK_RE.test(isoWeek) || !flags || typeof flags !== 'object') return this.getStateSync();
+      const current = cloneValue(this.getStateSync());
+      const existing = current.weekOverrides[isoWeek] || { noClub: false, restWeek: false, days: {} };
+      if (!existing.days || typeof existing.days !== 'object') existing.days = {};
+
+      if (flags.noClub !== undefined) existing.noClub = Boolean(flags.noClub);
+      if (flags.restWeek !== undefined) existing.restWeek = Boolean(flags.restWeek);
+
+      if (existing.noClub || existing.restWeek || Object.keys(existing.days).length > 0) {
+        current.weekOverrides[isoWeek] = existing;
+      } else {
+        delete current.weekOverrides[isoWeek];
+      }
+      return this.saveState(current);
+    },
+
+    async resetWeekOverride(isoWeek) {
+      if (!ISO_WEEK_RE.test(isoWeek)) return this.getStateSync();
+      const current = cloneValue(this.getStateSync());
+      delete current.weekOverrides[isoWeek];
+      return this.saveState(current);
+    },
+
+    async addLog(entry) {
+      const normalized = normalizeLogEntry(entry);
+      if (!normalized) {
+        throw new Error('Invalid log entry (missing valid dateKey or isoWeek).');
+      }
+      const current = cloneValue(this.getStateSync());
+      current.logs.push(normalized);
+      const saved = await this.saveState(current);
+      return saved.logs.find((l) => l.id === normalized.id) || normalized;
+    },
+
+    async updateLog(logId, patch) {
+      if (!logId || !patch || typeof patch !== 'object') return null;
+      const current = cloneValue(this.getStateSync());
+      const idx = current.logs.findIndex((l) => l.id === logId);
+      if (idx === -1) return null;
+      const merged = normalizeLogEntry({ ...current.logs[idx], ...patch, id: current.logs[idx].id });
+      if (!merged) return null;
+      current.logs[idx] = merged;
+      const saved = await this.saveState(current);
+      return saved.logs.find((l) => l.id === logId) || null;
+    },
+
+    async deleteLog(logId) {
+      const current = cloneValue(this.getStateSync());
+      current.logs = current.logs.filter((l) => l.id !== logId);
+      return this.saveState(current);
     }
   };
 

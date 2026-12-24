@@ -602,7 +602,7 @@
     }
     closeOnboarding();
     if (typeof uiState.hooks.switchTab === 'function') {
-      uiState.hooks.switchTab('program');
+      uiState.hooks.switchTab('today');
     }
     window.AppUtils.showToast(tr('onboard_done_toast'));
   }

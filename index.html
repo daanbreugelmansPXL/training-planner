@@ -128,7 +128,7 @@
           <button id="btn-clear-all-data" type="button" class="btn-danger w-full" data-i18n="clear_all_data">Clear All Data</button>
 
           <div class="settings-footer">
-            <span class="app-version-tag">Training Planner v4.1-phase1</span>
+            <span class="app-version-tag">Training Planner v4.2-phase2</span>
             <span class="app-credit-tag">Built by Daan Breugelmans with Antigravity</span>
           </div>
         </div>
@@ -161,6 +161,17 @@
       </div>
     </div>
 
+    <!-- Reusable Today Bottom Sheet (Session Preview / Club Check-in / Micro Preview) -->
+    <div id="sheet-today" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="sheet-today-title">
+      <div class="bottom-sheet">
+        <div class="sheet-header">
+          <h2 id="sheet-today-title" class="sheet-title">Today</h2>
+          <button id="btn-close-today-sheet" type="button" class="btn-ghost" aria-label="Close">✕</button>
+        </div>
+        <div id="sheet-today-body"></div>
+      </div>
+    </div>
+
     <!-- Reusable Confirm Modal -->
     <div id="modal-confirm" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
       <div class="bottom-sheet confirm-sheet">
@@ -186,7 +197,9 @@
   <script src="./i18n.js"></script>
   <script src="./storage.js"></script>
   <script src="./program-schema.js"></script>
+  <script src="./adaptive-engine.js"></script>
   <script src="./program-ui.js"></script>
+  <script src="./today-ui.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
