@@ -128,7 +128,7 @@
           <button id="btn-clear-all-data" type="button" class="btn-danger w-full" data-i18n="clear_all_data">Clear All Data</button>
 
           <div class="settings-footer">
-            <span class="app-version-tag">Training Planner v4.2-phase2</span>
+            <span class="app-version-tag">Training Planner v4.3-phase3</span>
             <span class="app-credit-tag">Built by Daan Breugelmans with Antigravity</span>
           </div>
         </div>
@@ -172,6 +172,22 @@
       </div>
     </div>
 
+    <!-- Active Focus Workout Overlay (Phase 3) -->
+    <div id="workout-overlay" class="workout-overlay" role="dialog" aria-modal="true" aria-label="Workout Logger">
+      <div id="workout-shell" class="workout-shell"></div>
+    </div>
+
+    <!-- Workout Overview / Exit Guard Bottom Sheet -->
+    <div id="sheet-workout-overview" class="bottom-sheet-overlay workout-subsheet-overlay" role="dialog" aria-modal="true" aria-labelledby="sheet-wo-title">
+      <div class="bottom-sheet">
+        <div class="sheet-header">
+          <h2 id="sheet-wo-title" class="sheet-title">Overview</h2>
+          <button id="btn-close-wo-sheet" type="button" class="btn-ghost" aria-label="Close">✕</button>
+        </div>
+        <div id="sheet-wo-body"></div>
+      </div>
+    </div>
+
     <!-- Reusable Confirm Modal -->
     <div id="modal-confirm" class="bottom-sheet-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
       <div class="bottom-sheet confirm-sheet">
@@ -198,8 +214,10 @@
   <script src="./storage.js"></script>
   <script src="./program-schema.js"></script>
   <script src="./adaptive-engine.js"></script>
+  <script src="./workout-engine.js"></script>
   <script src="./program-ui.js"></script>
   <script src="./today-ui.js"></script>
+  <script src="./workout-ui.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

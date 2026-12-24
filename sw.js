@@ -1,5 +1,5 @@
 // bump CACHE_VERSION on every release
-const CACHE_VERSION = 'training-planner-v4-phase2';
+const CACHE_VERSION = 'training-planner-v4-phase3';
 const CACHE_NAME = CACHE_VERSION;
 
 const APP_SHELL_ASSETS = [
@@ -10,8 +10,10 @@ const APP_SHELL_ASSETS = [
   './storage.js',
   './program-schema.js',
   './adaptive-engine.js',
+  './workout-engine.js',
   './program-ui.js',
   './today-ui.js',
+  './workout-ui.js',
   './app.js',
   './manifest.webmanifest',
   './data/examples/full-body-3x.json',

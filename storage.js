@@ -6,6 +6,7 @@
   'use strict';
 
   const STORAGE_KEY = 'training_planner_v4_data';
+  const DRAFT_STORAGE_KEY = 'training_planner_v4_draft';
   const CURRENT_SCHEMA_VERSION = 1;
 
   const VALID_RECOVERY_PROFILES = ['balanced', 'high-volume-split', 'recovery-first'];
@@ -287,10 +288,44 @@
 
   const StorageService = {
     STORAGE_KEY,
+    DRAFT_STORAGE_KEY,
     CURRENT_SCHEMA_VERSION,
     _cache: null,
 
     createInitialState,
+
+    getWorkoutDraft() {
+      const ls = getLocalStorageRef();
+      if (!ls) return null;
+      try {
+        const raw = ls.getItem(DRAFT_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+      } catch (err) {
+        return null;
+      }
+    },
+
+    saveWorkoutDraft(draft) {
+      const ls = getLocalStorageRef();
+      if (!ls || !draft || typeof draft !== 'object') return;
+      try {
+        ls.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+      } catch (err) {
+        // Ignore storage quota errors cleanly
+      }
+    },
+
+    clearWorkoutDraft() {
+      const ls = getLocalStorageRef();
+      if (!ls) return;
+      try {
+        ls.removeItem(DRAFT_STORAGE_KEY);
+      } catch (err) {
+        // Ignore
+      }
+    },
 
     getStateSync() {
       if (!this._cache) {
@@ -314,6 +349,7 @@
     async resetAll() {
       const fresh = createInitialState();
       this._cache = fresh;
+      this.clearWorkoutDraft();
       const ls = getLocalStorageRef();
       if (ls) {
         ls.removeItem(STORAGE_KEY);

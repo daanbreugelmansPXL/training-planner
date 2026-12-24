@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = 'v4.2-phase2';
+  const APP_VERSION = 'v4.3-phase3';
   const VALID_TABS = ['today', 'program', 'progress'];
 
   const state = {
@@ -265,6 +265,9 @@
       if (window.TodayUI && typeof window.TodayUI.rerenderIfOpen === 'function') {
         window.TodayUI.rerenderIfOpen();
       }
+      if (window.WorkoutUI && typeof window.WorkoutUI.rerenderIfOpen === 'function') {
+        window.WorkoutUI.rerenderIfOpen();
+      }
     }
 
     if (window.ProgramUI && typeof window.ProgramUI.init === 'function') {
@@ -284,6 +287,17 @@
           state.data = StorageService.getStateSync();
         },
         switchTab
+      });
+    }
+
+    if (window.WorkoutUI && typeof window.WorkoutUI.init === 'function') {
+      window.WorkoutUI.init({
+        onStateChange: () => {
+          state.data = StorageService.getStateSync();
+        },
+        onWorkoutFinished: () => {
+          renderTodayTab();
+        }
       });
     }
 
@@ -367,6 +381,9 @@
             }
             if (window.TodayUI && typeof window.TodayUI.rerenderIfOpen === 'function') {
               window.TodayUI.rerenderIfOpen();
+            }
+            if (window.WorkoutUI && typeof window.WorkoutUI.rerenderIfOpen === 'function') {
+              window.WorkoutUI.rerenderIfOpen();
             }
             showToast(tr('backup_imported_toast'));
           } catch (err) {

@@ -130,137 +130,10 @@
     document.body.style.overflow = '';
   }
 
-  function openSessionSheet(session, model, programEntry) {
-    uiState.sheetMode = 'session';
-    uiState.sheetPayload = { session, model, programEntry };
-    uiState.selectedSessionRpe = null;
-    renderSessionSheet();
-  }
-
-  function renderSessionSheet() {
-    const payload = uiState.sheetPayload;
-    if (!payload) return;
-    const { session, model, programEntry } = payload;
-    const body = openSheetShell(session.title);
-    if (!body) return;
-
-    const metaBits = [];
-    if (session.subtitle) metaBits.push(session.subtitle);
-    if (session.durationText) metaBits.push(session.durationText);
-    if (metaBits.length > 0) {
-      body.appendChild(el('p', 'sheet-sub-meta', metaBits.join(' · ')));
+  function openSessionLogger(session, model, programEntry, resumeDraft) {
+    if (window.WorkoutUI && typeof window.WorkoutUI.openSession === 'function') {
+      window.WorkoutUI.openSession(session, { model, programEntry, resumeDraft: resumeDraft || null });
     }
-
-    if (session.type === 'strength') {
-      if (Array.isArray(session.warmup) && session.warmup.length > 0) {
-        const wg = el('div', 'today-sheet-group');
-        wg.appendChild(el('h3', 'session-detail-label', tr('program_warmup_label')));
-        const ul = el('ul', 'detail-item-list');
-        session.warmup.forEach((w) => {
-          const li = el('li', 'detail-item-row');
-          li.appendChild(el('span', 'detail-item-name', w.name));
-          const m = formatPrepMeta(w);
-          if (m) li.appendChild(el('span', 'detail-item-meta tabular-nums', m));
-          ul.appendChild(li);
-        });
-        wg.appendChild(ul);
-        body.appendChild(wg);
-      }
-
-      if (Array.isArray(session.main) && session.main.length > 0) {
-        const mg = el('div', 'today-sheet-group');
-        const label = session.effectiveTargetRir
-          ? `${tr('program_main_label')} · RIR ${session.effectiveTargetRir}`
-          : tr('program_main_label');
-        mg.appendChild(el('h3', 'session-detail-label', label));
-        const ul = el('ul', 'detail-item-list');
-        session.main.forEach((ex, idx) => {
-          const li = el('li', 'detail-item-row');
-          li.appendChild(el('span', 'detail-item-name', `${idx + 1}. ${ex.exercise}`));
-          li.appendChild(el('span', 'detail-item-meta tabular-nums', formatExerciseShort(ex)));
-          ul.appendChild(li);
-        });
-        mg.appendChild(ul);
-        body.appendChild(mg);
-      }
-
-      if (Array.isArray(session.cooldown) && session.cooldown.length > 0) {
-        const cg = el('div', 'today-sheet-group');
-        cg.appendChild(el('h3', 'session-detail-label', tr('program_cooldown_label')));
-        const ul = el('ul', 'detail-item-list');
-        session.cooldown.forEach((c) => {
-          const li = el('li', 'detail-item-row');
-          li.appendChild(el('span', 'detail-item-name', c.name));
-          const m = formatPrepMeta(c);
-          if (m) li.appendChild(el('span', 'detail-item-meta tabular-nums', m));
-          ul.appendChild(li);
-        });
-        cg.appendChild(ul);
-        body.appendChild(cg);
-      }
-    } else {
-      if (session.protocol) {
-        const pg = el('div', 'today-sheet-group');
-        pg.appendChild(el('h3', 'session-detail-label', tr('program_protocol_label')));
-        pg.appendChild(el('p', 'session-detail-text', session.protocol));
-        body.appendChild(pg);
-      }
-      if (session.note) {
-        const ng = el('div', 'today-sheet-group');
-        ng.appendChild(el('h3', 'session-detail-label', tr('program_note_label')));
-        ng.appendChild(el('p', 'session-detail-text muted-note', session.note));
-        body.appendChild(ng);
-      }
-    }
-
-    // Optional quick RPE row (6..10)
-    const rpeGroup = el('div', 'today-sheet-group');
-    rpeGroup.appendChild(el('span', 'session-detail-label', tr('today_optional_rpe')));
-    const rpeRow = el('div', 'rpe-row-compact');
-    [6, 7, 8, 9, 10].forEach((val) => {
-      const btn = el('button', `rpe-pill${uiState.selectedSessionRpe === val ? ' active' : ''}`, String(val));
-      btn.type = 'button';
-      btn.setAttribute('aria-pressed', uiState.selectedSessionRpe === val ? 'true' : 'false');
-      btn.addEventListener('click', () => {
-        uiState.selectedSessionRpe = uiState.selectedSessionRpe === val ? null : val;
-        rpeRow.querySelectorAll('.rpe-pill').forEach((other) => {
-          const active = Number(other.textContent) === uiState.selectedSessionRpe;
-          other.classList.toggle('active', active);
-          other.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-      });
-      rpeRow.appendChild(btn);
-    });
-    rpeGroup.appendChild(rpeRow);
-    body.appendChild(rpeGroup);
-
-    const btnComplete = el('button', 'btn-primary w-full', tr('today_mark_complete'));
-    btnComplete.type = 'button';
-    btnComplete.addEventListener('click', async () => {
-      const savedLog = await window.StorageService.addLog({
-        kind: 'session',
-        programId: programEntry.id,
-        sessionId: session.id,
-        sessionType: session.type,
-        title: session.title,
-        dateKey: model.dateKey,
-        isoWeek: model.isoWeek,
-        loadTags: Array.isArray(session.loadTags) ? session.loadTags : [],
-        rpe: uiState.selectedSessionRpe,
-        note: '',
-        details: null
-      });
-      syncAppState();
-      closeTodaySheet();
-      refreshToday();
-      window.AppUtils.showToast(tr('today_session_logged_toast', { title: session.title }), async () => {
-        await window.StorageService.deleteLog(savedLog.id);
-        syncAppState();
-        refreshToday();
-        window.AppUtils.showToast(tr('today_log_undone_toast'));
-      });
-    });
-    body.appendChild(btnComplete);
   }
 
   function openClubCheckinSheet(model, existingLog) {
@@ -411,6 +284,31 @@
     const model = window.AdaptiveEngine.recommendForToday(data, programEntry, new Date());
     const wrap = el('div', 'today-stack');
 
+    // 0. Calm Resume Banner if an active workout draft exists for this program
+    const draft = typeof window.StorageService.getWorkoutDraft === 'function'
+      ? window.StorageService.getWorkoutDraft()
+      : null;
+    if (draft && draft.programId === programEntry.id) {
+      const resumeBar = el('div', 'today-resume-bar');
+      const resumeBtn = el('button', 'today-resume-main');
+      resumeBtn.type = 'button';
+      resumeBtn.appendChild(el('span', 'today-resume-label', tr('today_resume_label', { title: draft.title })));
+      resumeBtn.appendChild(el('span', 'today-resume-cta', tr('today_resume_btn')));
+      resumeBtn.addEventListener('click', () => openSessionLogger(null, model, programEntry, draft));
+
+      const discardBtn = el('button', 'btn-ghost today-resume-discard', '✕');
+      discardBtn.type = 'button';
+      discardBtn.setAttribute('aria-label', tr('today_resume_discard_aria'));
+      discardBtn.addEventListener('click', () => {
+        window.StorageService.clearWorkoutDraft();
+        refreshToday();
+      });
+
+      resumeBar.appendChild(resumeBtn);
+      resumeBar.appendChild(discardBtn);
+      wrap.appendChild(resumeBar);
+    }
+
     // 1. Calm Top Pacing Strip + Collapsible "Deze week" Mini-Panel
     const pacingWrap = el('div', 'today-pacing-wrap');
     const topBar = el('div', 'today-top-bar');
@@ -518,7 +416,7 @@
 
       const btnStart = el('button', 'btn-primary w-full today-hero-cta', tr('today_open_session'));
       btnStart.type = 'button';
-      btnStart.addEventListener('click', () => openSessionSheet(rec.session, model, programEntry));
+      btnStart.addEventListener('click', () => openSessionLogger(rec.session, model, programEntry));
       hero.appendChild(btnStart);
     } else if (rec.kind === 'club-day') {
       const clubLabel = rec.clubLabel || 'Club';
@@ -615,7 +513,7 @@
         if (sess.durationText) {
           row.appendChild(el('span', 'today-flat-meta tabular-nums', sess.durationText));
         }
-        row.addEventListener('click', () => openSessionSheet(sess, model, programEntry));
+        row.addEventListener('click', () => openSessionLogger(sess, model, programEntry));
         list.appendChild(row);
       });
       altSec.appendChild(list);
@@ -638,7 +536,13 @@
         infoBtn.appendChild(
           el('span', 'today-flat-meta tabular-nums', parts.slice(1).join(' · '))
         );
-        infoBtn.addEventListener('click', () => openMicroSheet(mr.routine));
+        infoBtn.addEventListener('click', () => {
+          if (window.WorkoutUI && typeof window.WorkoutUI.openMicroRoutine === 'function') {
+            window.WorkoutUI.openMicroRoutine(mr.routine, { model, programEntry });
+          } else {
+            openMicroSheet(mr.routine);
+          }
+        });
 
         const checkClass = `micro-check-circle${mr.doneToday ? ' checked' : ''}${uiState.poppedMicroIds.has(mr.routine.id) ? ' pop-check' : ''}`;
         const checkBtn = el('button', checkClass, mr.doneToday ? '✓' : '');
@@ -690,7 +594,6 @@
   }
 
   function rerenderIfOpen() {
-    if (uiState.sheetMode === 'session') renderSessionSheet();
     if (uiState.sheetMode === 'club') renderClubCheckinSheet();
     if (uiState.sheetMode === 'micro') renderMicroSheet();
   }
